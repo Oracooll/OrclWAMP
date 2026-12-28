@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.003
+- Seven-step WPF migration assistant with review and size estimate
+
 ## 1.5.002
 - Simple and expert navigation, keyboard commands and saved layout
 

@@ -81,6 +81,7 @@ namespace OrclWAMP
                         {"DashboardWidth",((int)ActualWidth).ToString()},{"DashboardHeight",((int)ActualHeight).ToString()}});
             };
             KeyDown+=(s,e)=>{
+                if(e.IsRepeat)return;
                 if(e.Key==Key.F5){Home();Check();}
                 if(Keyboard.Modifiers!=ModifierKeys.Control)return;
                 switch(e.Key){
@@ -142,7 +143,7 @@ namespace OrclWAMP
                     ()=>{if(File.Exists(path)) Launch("/restore "+Winget.Quote(path));else MessageBox.Show(L("File unavailable","Файлът е недостъпен"));}));
             }
         }
-        void Create()=>Launch("/scan");
+        void Create(){Open(this,new Wizard());Home();}
         async void Check()
         {
             if(busy)return;
