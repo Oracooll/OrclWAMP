@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.009
+- Incremental folder snapshots, comparison, retention and scheduled backups
+
 ## 1.5.008
 - Restore preview, pause and recover interrupted interactive installation queues
 

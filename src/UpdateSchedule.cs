@@ -219,14 +219,14 @@ namespace OrclWAMP
             return t;
         }
 
-        static void Register(string name, string xml) => WithRoot(folder =>
+        internal static void Register(string name, string xml) => WithRoot(folder =>
         {
             Release(Call(folder, "RegisterTask", @"\" + name, xml, TaskCreateOrUpdate, null, null, LogonInteractiveToken, null));
             return 0;
         });
 
         /// <summary>Deletes the task; false if there was none.</summary>
-        static bool Delete(string name) => WithRoot(folder =>
+        internal static bool Delete(string name) => WithRoot(folder =>
         {
             try { Call(folder, "DeleteTask", @"\" + name, 0); return true; }
             catch (TargetInvocationException ex) when (ex.InnerException != null && IsNotFound(ex.InnerException)) { return false; }

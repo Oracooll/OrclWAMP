@@ -12,9 +12,9 @@ using static OrclWAMP.Lang;
 [assembly: AssemblyCompany("Oracooll")]
 [assembly: AssemblyProduct("OrclWAMP - Oracooll Winget App Migration Program")]
 [assembly: AssemblyCopyright("Copyright © Oracooll 2026 - MIT License")]
-[assembly: AssemblyVersion("1.5.8.0")]
-[assembly: AssemblyFileVersion("1.5.8.0")]
-[assembly: AssemblyInformationalVersion("1.5.008")]
+[assembly: AssemblyVersion("1.5.9.0")]
+[assembly: AssemblyFileVersion("1.5.9.0")]
+[assembly: AssemblyInformationalVersion("1.5.009")]
 [assembly: ComVisible(false)]
 // Opts into .NET 4.8 behaviour (e.g. long path support when copying personal files).
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
@@ -58,6 +58,7 @@ namespace OrclWAMP
         public static string HelpText =>
             "OrclWAMP - Oracooll Winget App Migration Program\r\n\r\n" +
             "OrclWAMP.exe                       " + T("Open dashboard or restore an adjacent package") + "\r\n" +
+            "OrclWAMP.exe /snapshot             " + Desktop.L("Run configured folder snapshot","Изпълни настроеното архивиране") + "\r\n" +
             "OrclWAMP.exe /scan                 " + T("Always open the scanner") + "\r\n" +
             "OrclWAMP.exe /restore [file]       " + T("Install apps from a migration package") + "\r\n" +
             "OrclWAMP.exe /restore /unattended  " + T("Install everything without asking") + "\r\n" +
@@ -74,7 +75,7 @@ namespace OrclWAMP
         public const string RepoUrl = "https://github.com/Oracooll/OrclWAMP";
 
         public static string AppDir => Path.GetDirectoryName(Application.ExecutablePath);
-        public const string VersionText = "1.5.008";
+        public const string VersionText = "1.5.009";
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -90,6 +91,7 @@ namespace OrclWAMP
             AppDomain.CurrentDomain.UnhandledException += (s, e) => ShowError(e.ExceptionObject as Exception);
 
             CleanTemp();
+            if(args.Length==1 && string.Equals(args[0],"/snapshot",StringComparison.OrdinalIgnoreCase)) return BackupStore.RunScheduled();
             var o = Options.Parse(args);
             if (o.Error != null) { MessageBox.Show(o.Error + "\r\n\r\n" + Options.HelpText, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning); return 2; }
             if (o.Help) { MessageBox.Show(Options.HelpText, AppName, MessageBoxButtons.OK, MessageBoxIcon.Information); return 0; }
