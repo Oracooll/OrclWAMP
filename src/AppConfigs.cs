@@ -47,7 +47,7 @@ namespace OrclWAMP
         public bool RunsCode;   // contains commands that run on the new PC – never applied without a person confirming
         public string[] Processes = new string[0];
         public List<(string Token, string Rel, bool Dir)> Paths = new List<(string, string, bool)>();
-        public bool VsCodeExtensions, FirefoxBookmarks;
+        public bool VsCodeExtensions, FirefoxBookmarks, Report;
     }
 
     /// <summary>Settings of popular apps (config files) and browser bookmarks.</summary>
@@ -62,6 +62,19 @@ namespace OrclWAMP
 
         public static readonly AppConfigDef[] Catalog =
         {
+            AppsInventory.FileConfig("vlc","VLC","Player preferences","Настройки на плейъра","vlc",@"vlc\vlcrc"),
+            AppsInventory.FileConfig("obs","OBS Studio","Global preferences, no streaming profiles","Общи настройки без профили за излъчване","obs64",@"obs-studio\global.ini"),
+            AppsInventory.FileConfig("everything","Everything","Preferences (may contain search paths)","Настройки (може да съдържат пътища за търсене)","Everything",@"Everything\Everything.ini"),
+            AppsInventory.FileConfig("filezilla","FileZilla","Filters and layout only","Само филтри и оформление","filezilla",@"FileZilla\filters.xml",@"FileZilla\layout.xml"),
+            AppsInventory.Report("putty","PuTTY","Saved registry session names","Имена на сесии от регистъра"),
+            AppsInventory.Report("winscp","WinSCP","Saved registry session names","Имена на сесии от регистъра"),
+            AppsInventory.Report("thunderbird","Thunderbird","Local profile folders, no mail","Папки с профили без писма"),
+            AppsInventory.Report("7zip","7-Zip","Selected numeric preferences","Избрани числови настройки"),
+            AppsInventory.Report("explorer","Windows Explorer","Selected display preferences","Избрани настройки за изглед"),
+            AppsInventory.Report("environment",IsBg ? "Потребителска среда" : "User environment","Variable names only","Само имена на променливи"),
+            AppsInventory.Report("drives",IsBg ? "Мрежови устройства" : "Network drives","Mapped drive letters","Букви на устройства"),
+            AppsInventory.Report("printers",IsBg ? "Принтери" : "Printers","Printer names","Имена на принтери"),
+            AppsInventory.Report("extensions",IsBg ? "Разширения" : "Browser extensions","Chrome, Edge, Brave default profile IDs","Идентификатори от основния профил на Chrome, Edge и Brave"),
             new AppConfigDef { Id = "edge", Name = "Microsoft Edge bookmarks", Description = "Favourites bar and all bookmarks (default profile)",
                 Note = "If you sign in to Edge with sync on, synced favourites are merged later", Processes = new[] { "msedge" },
                 Paths = { ("LOCALAPPDATA", @"Microsoft\Edge\User Data\Default\Bookmarks", false) } },
@@ -112,7 +125,7 @@ namespace OrclWAMP
             var list = new List<AppConfigDef>();
             foreach (var d in Catalog)
             {
-                bool found = d.Paths.Any(p => Exists(Path.Combine(Resolve(p.Token), p.Rel), p.Dir));
+                bool found = d.Report ? AppsInventory.Read(d.Id).Length > 0 : d.Paths.Any(p => Exists(Path.Combine(Resolve(p.Token), p.Rel), p.Dir));
                 if (d.FirefoxBookmarks) found = FirefoxBackup() != null;
                 if (found) list.Add(d);
             }
@@ -127,7 +140,7 @@ namespace OrclWAMP
         {
             var pack = new AppConfigPack { CreatedUtc = DateTime.UtcNow.ToString("o"), SourceComputer = Environment.MachineName };
             Directory.CreateDirectory(dir);
-            foreach (var id in ids)
+            foreach (var id in ids.Distinct())
             {
                 var def = Find(id);
                 if (def == null) continue;
@@ -138,8 +151,17 @@ namespace OrclWAMP
                     {
                         var p = def.Paths[i];
                         var src = Path.Combine(Resolve(p.Token), p.Rel);
-                        if (!Exists(src, p.Dir)) continue;
                         var store = Path.Combine(dir, id, i.ToString());
+                        if (def.Report)
+                        {
+                            var lines = AppsInventory.Read(id);
+                            if (lines.Length == 0) continue;
+                            Directory.CreateDirectory(store);
+                            File.WriteAllLines(Path.Combine(store,Path.GetFileName(p.Rel)),lines,Encoding.UTF8);
+                            data.Entries.Add(new ConfigEntry { Index = i, Token = p.Token, Rel = p.Rel, Dir = false });
+                            continue;
+                        }
+                        if (!Exists(src, p.Dir)) continue;
                         if (p.Dir)
                         {
                             if (PersonalFiles.Measure(src, System.Threading.CancellationToken.None).Bytes > MaxDirBytes)
@@ -264,10 +286,12 @@ namespace OrclWAMP
                 if (!File.Exists(file)) return null;
                 var p = Json.Parse<AppConfigPack>(File.ReadAllText(file, Encoding.UTF8));
                 if (p == null) return null;
-                p.Apps = (p.Apps ?? new List<AppConfigData>()).Where(a => a != null && Find(a.Id ?? "") != null).ToList();
+                p.Apps = (p.Apps ?? new List<AppConfigData>()).Where(a => a != null && Find(a.Id ?? "") != null)
+                    .GroupBy(a => a.Id).Select(g => g.First()).ToList();
                 foreach (var a in p.Apps)
                 {
-                    a.Entries = (a.Entries ?? new List<ConfigEntry>()).Where(e => e != null && e.Token != null && e.Rel != null).ToList();
+                    a.Entries = (a.Entries ?? new List<ConfigEntry>()).Where(e => e != null && e.Token != null && e.Rel != null)
+                        .GroupBy(e => e.Index).Select(g => g.First()).ToList();
                     a.Extra = (a.Extra ?? new List<string>()).Where(x => x != null).ToList();
                 }
                 p.SourceComputer = p.SourceComputer ?? "";
@@ -283,10 +307,10 @@ namespace OrclWAMP
         public static string BackupRoot => Path.Combine(WinSettings.BackupDir, "apps");
 
         /// <summary>Copies the configs into place. Existing files are backed up first (see <see cref="Undo"/>).</summary>
-        public static ApplyResult Apply(AppConfigPack pack, string dir, IEnumerable<string> ids, string secretsRoot, Action<string> log)
+        public static ApplyResult Apply(AppConfigPack pack, string dir, IEnumerable<string> ids, string secretsRoot, Action<string> log, ICollection<string> appliedIds = null)
         {
             var res = new ApplyResult();
-            var backupDir = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+            var backupDir = Path.Combine(BackupRoot, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0,8));
             Directory.CreateDirectory(backupDir);
             var backup = new AppConfigPack { Tool = "OrclWAMP backup", CreatedUtc = DateTime.UtcNow.ToString("o"), SourceComputer = Environment.MachineName };
             void SaveBackup() => File.WriteAllText(Path.Combine(backupDir, FileName), Json.Serialize(backup), new UTF8Encoding(false));
@@ -297,6 +321,7 @@ namespace OrclWAMP
             {
                 foreach (var app in pack.Apps.Where(a => chosen.Contains(a.Id)))
                 {
+                    int before = res.Applied;
                     var def = Find(app.Id);
                     var bak = new AppConfigData { Id = app.Id };
                     backup.Apps.Add(bak);
@@ -334,7 +359,11 @@ namespace OrclWAMP
                                 be.Files = Directory.GetFiles(source, "*", SearchOption.AllDirectories).Select(f => f.Substring(source.TrimEnd('\\').Length + 1)).ToList();
                             bak.Entries.Add(be);
                             SaveBackup();
-                            if (p.Dir) PersonalFiles.Copy(source, target, ExistingFile.Overwrite, "", 0, null, log, System.Threading.CancellationToken.None, null, exact: true);
+                            if (p.Dir)
+                            {
+                                var copied = PersonalFiles.Copy(source, target, ExistingFile.Overwrite, "", 0, null, log, System.Threading.CancellationToken.None, null, exact: true);
+                                if (copied.Failed > 0) { res.Skipped++; continue; }
+                            }
                             else { Directory.CreateDirectory(Path.GetDirectoryName(target)); File.Copy(source, target, true); }
                             res.Applied++;
                         }
@@ -368,6 +397,7 @@ namespace OrclWAMP
                             log?.Invoke("   " + T(def.Note));
                             res.Applied++;
                         }
+                    if (res.Applied > before) appliedIds?.Add(app.Id);
                     if (def.Sensitive && bak.Entries.Any(x => x.Existed))
                         log?.Invoke("   " + F("Your previous files were backed up to {0} (needed for Undo) – delete that folder when you no longer need it.", Path.Combine(backupDir, app.Id)));
                     SaveBackup();

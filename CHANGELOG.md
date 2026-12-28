@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.006
+- Additional protected configurations, inventory reports and WPF config choices
+
 ## 1.5.005
 - WPF application manager with catalogue, favourites, history and batch operations
 
