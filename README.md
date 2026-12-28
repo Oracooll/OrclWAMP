@@ -1,146 +1,87 @@
 <img src="assets/logo.png" width="64" align="left" alt="OrclWAMP logo">
 
-# OrclWAMP – Oracooll Winget App Migration Program
+# OrclWAMP 1.6.000
 
-**Version 1.4.002**
+Move applications, selected settings and personal folders to another Windows PC. Keep applications updated and save incremental folder backups from the same portable executable.
 
-Moving to a new PC? OrclWAMP scans your old PC, finds every app that **winget** can install, and writes a migration folder to a USB stick. On the new PC you double-click one file and your apps install themselves.
+[**Download OrclWAMP.exe**](https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.000/OrclWAMP.exe) · [Website](https://oracooll.github.io/OrclWAMP/) · [Български](https://oracooll.github.io/OrclWAMP/#bg) · [Release history](CHANGELOG.md)
 
-![OrclWAMP main window](docs/main.png)
+![WPF dashboard in dark mode](docs/Dashboard-en.png)
 
-- **Portable.** One ~140 KB exe with no installer and no dependencies. It uses .NET Framework 4.8, which is built into Windows 10 and 11.
-- **One exe for both jobs.** The tool that scans the old PC is also the installer on the new one.
+Windows 10 or 11 with .NET Framework 4.8. No separate OrclWAMP installer. App downloads use winget and generally require internet access. Some installers prompt for administrator rights or require a restart.
 
-## Download
+## Moving to another PC
 
-Get **OrclWAMP.exe** from the [latest release](https://github.com/Oracooll/OrclWAMP/releases/latest).
+1. **Start on the old PC.** Choose **Create a package** (Ctrl+N). Scan installed apps, search the winget catalogue or open a JSON profile. Review uncertain matches and manual applications.
+2. **Choose what travels.** Select Windows preferences, application configurations and personal folders. The wizard also supports settings-only packages. Check the estimated size, destination and log for skipped items.
+3. **Carry the complete folder.** The package includes the executable, manifest, checksum index, selected data, manual app checklist and fallback scripts. Replacing a valid existing package retains the previous folder alongside it. Plan for space for both.
+4. **Open the package on the destination PC.** Launch its OrclWAMP.exe or press Ctrl+O in a separate trusted copy. Review the dry run. Choose apps, personal files or settings. Pause between apps, retry failures or reopen the same manifest to review a pending queue.
+5. **Verify the result.** Test applications and inspect the copied files before retiring the old PC. The default file conflict policy keeps both copies. Supported Windows and application preferences include backup and undo.
 
-> Windows SmartScreen may warn you because the exe isn't code-signed. Click **More info → Run anyway**.
+![Seven-step migration assistant](docs/Wizard-en.png)
 
-## How to use it
+### What moves
 
-### On the old PC
-1. Run `OrclWAMP.exe`. It scans the PC automatically.
-2. Check the list:
-   - **Apps winget can install** are ticked. Runtimes (VC++, .NET, WindowsAppRuntime…) and apps that ship with Windows (Edge, OneDrive…) start unticked.
-   - **Apps to install manually** have no winget package. Ticked ones go into an HTML checklist so you don't forget them.
-3. Optionally use **Add apps from winget…** to add apps this PC doesn't have.
-4. Leave **Include Windows settings** ticked (or click **Choose settings…**) to take touchpad gestures, taskbar options, wallpaper, keyboard layouts and more along.
-5. Click **Create migration package…** and choose your USB drive.
-
-### On the new PC
-1. Connect to the internet.
-2. Open the `OrclWAMP-Migration` folder on the USB stick and double-click **Install.cmd** (or `OrclWAMP.exe`).
-3. Check the list and click **Start installation**.
-4. Click **Manual apps & downloads** for anything winget couldn't handle. Download the installers one by one or all at once.
-5. Click **Windows settings** to apply your old PC's settings. A backup is made first, and **Undo last apply** reverses them.
-
-![Restore mode (dark theme)](docs/restore.png)
-
-### Apps winget can't install
-**Manual apps & downloads** lists them with a download link **only where OrclWAMP is sure of it**. Download them one by one (double-click) or all at once into `Downloads\OrclWAMP`. Apps without a sure link say "No link". Right-click one to set your own link or search the web.
-
-![Manual apps & downloads](docs/manual-apps.png)
-
-### Windows settings
-Your personal Windows settings travel with the apps: touchpad gestures, mouse, keyboard layouts, taskbar and Explorer options, colours, wallpaper, regional formats, power timers and fonts. On the new PC they're applied with a backup, so **Undo** is one click away.
-
-![Windows settings](docs/settings.png)
-
-### App updates
-**App updates…** lists the apps on any PC that have a newer version and updates the ticked ones silently, one after another.
-
-**Weekly schedule…** keeps them up to date by itself: OrclWAMP then runs once a week in the background (a tray icon and a summary when there is something to update, log in `%LOCALAPPDATA%\OrclWAMP\logs`). Right-click an app to leave it out of the weekly updates. It runs with your normal rights, so apps that need administrator rights to update may ask for them.
-
-![App updates](docs/updates.png)
-
-![Weekly schedule](docs/schedule.png)
-
-### Български
-Click **BG** in the header to switch the whole interface to Bulgarian. **EN** switches back.
-
-![Bulgarian interface](docs/bulgarian.png)
-
-## Features
-
-| | |
+| Area | Coverage |
 |---|---|
-| Smart scan | `winget list` + `winget export`. Exact package IDs, duplicates removed, per-language Office entries collapsed |
-| Sensible defaults | Runtimes and apps that come with Windows start unticked. System components are hidden |
-| Search, filter, sort | Live search, view filter, sortable columns, All / None / Invert, right-click actions |
-| Add from winget | Search the winget catalog inside the app and add any package |
-| Profiles | Save or load app lists (`.json`). Standard `winget export` files can be opened too |
-| CSV export | Full inventory of the old PC |
-| Find winget packages for manual apps | Searches winget by exact name for apps it couldn't link (e.g. Store versions). You confirm each match; ambiguous names stay unticked |
-| Manual apps & downloads | A window listing every app winget can't install. Download them one by one (double-click) or all at once into `Downloads\OrclWAMP`, open official download pages, set your own link, run the downloaded installers |
-| Only sure links | A download link is shown **only** when OrclWAMP is sure of it: a checked official link, a link you entered, or a web app's own address. Everything else says "No link" |
-| Manual-install checklist | Printable HTML checklist of the manual apps, with the same sure-only links |
-| Themes | Light / Dark / System toggle in every window. System follows Windows live |
-| **Windows settings migration** | Takes your personal settings along: touchpad gestures, mouse, keyboard layouts & languages, taskbar/Start/Explorer options, colours, wallpaper, regional formats, power timers, user fonts, Wi-Fi (opt-in). Applied with a backup and **Undo**, and only known settings are ever written |
-| Log pane position | One click moves the restore log between the bottom and the right side. Remembered |
-| **Personal files** | Desktop, Documents, Pictures, Music, Videos, Downloads and your own folders. Sizes shown first, OneDrive folders skipped, identical files skipped, conflicts kept as a renamed copy |
-| **App settings & bookmarks** | Edge, Chrome, Brave and Firefox bookmarks, Windows Terminal, VS Code (plus its extensions), Notepad++, Double Commander, Total Commander, PowerShell profiles, Git, SSH keys. Backup and Undo |
-| **Password protection** | Wi-Fi passwords and SSH keys are encrypted in the package with your password (AES-256 + HMAC, PBKDF2-SHA256) |
-| **App updates** | Shows apps with newer versions on any PC and updates the ticked ones (`/upgrade`) |
-| **Weekly automatic updates** | A Task Scheduler task updates your apps once a week in the background (`/upgrade /unattended`), with a tray icon, a log and a per-app "leave out" list |
-| **Migration report** | One page after restoring: apps installed or failed, manual apps, settings, app settings, files copied |
-| Update check | A small link appears in the header when a newer OrclWAMP is available (at most once a day) |
-| **English / Български** | EN / BG language switch in every window |
-| winget check and repair | On the new PC, re-registers App Installer or downloads it from Microsoft if winget is missing |
-| Skips installed apps | Apps already on the new PC are detected and skipped |
-| Robust installs | Silent installs, per-app timeout, keeps going after errors, retries automatically when another install is in progress, **Retry failed**, readable error messages |
-| Elevation | Optional one-time UAC prompt at the start, so installers don't each ask. Warns if the admin account isn't the signed-in user |
-| Exact versions | Optionally pin the old versions. Falls back to the latest if a version is gone |
-| Keeps PC awake | Sleep is blocked while installing. Optional restart when finished |
-| Logs | Each restore run writes a log next to the package |
-| Fallbacks | `winget-packages.json` (for `winget import`) and a plain `Install-Fallback.ps1` |
-| Command line | Unattended restore and headless scan/package for IT use |
+| Applications | winget and Microsoft Store package IDs, optional exact versions, manual-install checklist |
+| Windows | Supported user preferences including touchpad, mouse, keyboard, wallpaper and Explorer options |
+| App data | Selected browser bookmarks, Windows Terminal, VS Code, Notepad++, file managers and other supported configurations |
+| Protected choices | Wi-Fi credentials, SSH keys and opt-in configuration files such as VLC, OBS global preferences, Everything and FileZilla filters/layout |
+| Reference reports | PuTTY and WinSCP session names, Thunderbird profiles, selected Explorer and 7-Zip preferences, printer names, drive letters, environment variable names and browser extension IDs |
+| Personal files | Selected known and custom folders. Check that cloud files are available locally. Links and cloud placeholders may be skipped. |
+
+Reference reports help you reconfigure the new PC manually. Licences, Windows PINs, default apps, taskbar pins and hardware-specific settings may require separate setup.
+
+## Protection and backups
+
+**Use only trusted packages.** SHA-256 checksums detect changes to indexed files. They cannot establish who created a package. Legacy packages without an index remain readable.
+
+A password in the wizard covers the selected sensitive entries. For a password-protected copy of the complete migration payload, open **Protection** and create a separate **.owa** archive outside the package. Keep the original folder private. Extract to a trusted location before restoring. Passwords cannot be recovered.
+
+**Snapshots** stores versioned folder contents in OrclWAMP-Snapshots. Only new content is copied. Compare versions and extract files to another folder. Use a separate destination per source. Set retention from 1 to 365 versions and optionally schedule daily, weekly or monthly runs. Keep the executable in place. **Folder snapshots are unencrypted.**
+
+![Incremental backups and schedules](docs/BackupWindow-en.png)
+
+## Everyday use
+
+- **Applications** searches the winget catalogue, shows versions, manages favourites and supports batch install, update, reinstall and uninstall. Review the confirmation before removing anything.
+- **Updates** (Ctrl+U) lists available versions. Choose weekly exclusions and runtime preferences. Scheduled tasks run while signed in under your user account.
+- **Diagnostics** checks winget sources and OrclWAMP releases, shows recent activity and exports system reports. Logs may contain personal information and stay separate from the diagnostic export.
+- **Preferences** changes appearance, enables expert tools and switches the language after restart.
+
+The primary interface uses WPF. The optional classic scanner, advanced restore, elevated or unattended workflows and tray integration still use Windows Forms. Choose **Advanced** for repair, administrator options and the combined migration report.
+
+## Български
+
+От **Preferences** изберете **Български** и рестартирайте програмата. На стария компютър изберете **Създай пакет**. Прехвърлете цялата папка и отворете OrclWAMP.exe на новия компютър. Проверете списъка и използвайте **Пробен преглед** преди инсталиране.
+
+За криптирано копие на целия пакет използвайте **Защита**. Паролата в помощника защитава само чувствителните записи. Архивите на папки по график не са шифровани.
+
+![Начален екран на български](docs/Dashboard-bg.png)
 
 ## Command line
 
-```
-OrclWAMP.exe                        Scan this PC (or restore, if a package file is next to the exe)
-OrclWAMP.exe /scan                  Always open the scanner
-OrclWAMP.exe /restore [file]        Install apps from a migration package
-OrclWAMP.exe /restore /unattended   Install everything without asking
-OrclWAMP.exe /package <folder>      Scan and write a migration package without UI
-OrclWAMP.exe /csv <file>            Scan and save the app list as CSV without UI
-OrclWAMP.exe /upgrade               Show app updates for this PC
-OrclWAMP.exe /upgrade /unattended   Update apps without asking (tray icon, log in %LOCALAPPDATA%\OrclWAMP\logs)
-```
+~~~text
+OrclWAMP.exe                         Dashboard or adjacent migration package
+OrclWAMP.exe /wizard                 Open the seven-step migration assistant
+OrclWAMP.exe /scan                   Scan this PC in WPF
+OrclWAMP.exe /classic                Open the compatibility scanner
+OrclWAMP.exe /restore [file]         Open a package or profile
+OrclWAMP.exe /restore /unattended    Run the unattended restore workflow
+OrclWAMP.exe /package <folder>       Write a migration package without UI
+OrclWAMP.exe /csv <file>             Export an application list
+OrclWAMP.exe /upgrade                Review application updates
+OrclWAMP.exe /upgrade /unattended    Apply eligible updates using saved rules
+OrclWAMP.exe /snapshot               Run the configured folder backup
+OrclWAMP.exe /verify <manifest>      Check an indexed package
+OrclWAMP.exe /diagnostics [file]     Show diagnostics or write JSON, CSV, HTML or ZIP
+~~~
 
-## What's in the migration folder
+Verification returns 0 for an indexed package that passed, 1 for an error and 3 for a legacy package without an index. CLI diagnostic exports require a new filename.
 
-| File | Purpose |
-|---|---|
-| `OrclWAMP.exe` | The tool itself. It starts in restore mode when it finds the package file next to it |
-| `OrclWAMP-packages.json` | The app list and options |
-| `Install.cmd` | Starts restore mode |
-| `winget-packages.json` | Standard winget file: `winget import -i winget-packages.json` |
-| `Install-Fallback.ps1` | Plain PowerShell installer, if the exe can't run |
-| `Manual-Install-Report.html` | Apps to install by hand |
-| `README.txt` | Short instructions |
-| `Settings\` | Windows settings (optional) |
-| `AppConfigs\` | App settings & bookmarks (optional) |
-| `Files\` | Personal files (optional) |
-| `secrets.orclwamp` | Encrypted Wi-Fi passwords / SSH keys (only with password protection) |
-| `OrclWAMP-Migration-Report.html` | Written on the new PC after restoring |
+## Build and verification
 
-## Building from source
+Run **./build.ps1** from PowerShell on Windows with recent Visual Studio Build Tools or point ORCLWAMP_CSC at Roslyn csc.exe. The build produces **bin/OrclWAMP.exe**. In the local OrclWAMP-src layout it also copies the executable to the parent folder. GitHub Actions builds main and tagged releases.
 
-You need Windows and the C# compiler from Visual Studio 2019 or later, or the free *Build Tools for Visual Studio*.
-
-```powershell
-./build.ps1              # -> bin\OrclWAMP.exe (and ..\OrclWAMP.exe when the repo folder is named OrclWAMP-src)
-./tools/make-icon.ps1    # regenerate assets\OrclWAMP.ico + logo.png from assets\OrclWAMP.png
-```
-
-GitHub Actions builds every push and attaches the exe to tagged releases.
-
-## Limitations
-- Only apps with a winget (or Microsoft Store) package can be installed automatically.
-- App settings, licences and personal files are **not** migrated. Windows settings are limited to the list above. Default apps, Start/taskbar pins and display scaling can't be transferred, because Windows protects them or they depend on the hardware.
-- Some installers ignore `--silent` and show their own window, or need a restart.
-
-## License
-MIT – see [LICENSE](LICENSE).
+[Verification and known test limits](docs/Review.md) · [Application checks](docs/apps-audit.md) · [Backup checks](docs/BackupAudit.md) · [MIT licence](LICENSE)
