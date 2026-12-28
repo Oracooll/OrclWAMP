@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.007
+- Verify package checksums and create password-protected archive copies
+
 ## 1.5.006
 - Additional protected configurations, inventory reports and WPF config choices
 

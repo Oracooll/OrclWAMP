@@ -699,7 +699,8 @@ Write-Output 'Done'
             if (_m.ManualApps.Count == 0) { Ui.Info(this, T("Every app in this package can be installed by winget – nothing to install manually.")); return; }
             using (var f = new ManualAppsForm(_m.ManualApps, () =>
             {
-                // Keep links the user added in the package (if the USB stick is writable).
+                // Changing an indexed manifest would invalidate its checksum.
+                if (_m.Indexed) { Log(IsBg ? "Промененият адрес важи само за тази сесия." : "Edited link applies to this session only."); return; }
                 try { _m.Save(_manifestPath); } catch (Exception ex) { Log(F("Could not save the link in the package: {0}", ex.Message)); }
             }, ShowManualList))
                 f.ShowDialog(this);

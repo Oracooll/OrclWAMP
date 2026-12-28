@@ -78,6 +78,8 @@ namespace OrclWAMP
         [DataMember(Order = 8)] public int TimeoutMinutes = DefaultTimeout;
         [DataMember(Order = 9)] public List<PackageRef> Packages = new List<PackageRef>();
         [DataMember(Order = 10)] public List<ManualApp> ManualApps = new List<ManualApp>();
+        [DataMember(Order = 11, EmitDefaultValue = false)] public string CreatorVersion;
+        [DataMember(Order = 12, EmitDefaultValue = false)] public bool Indexed;
 
         public const int DefaultTimeout = 60;
 
@@ -101,6 +103,7 @@ namespace OrclWAMP
             else
                 m = Json.Parse<Manifest>(text);
             if (m == null) throw new InvalidDataException(Lang.T("The file is empty or not a valid OrclWAMP package."));
+            if (m.FormatVersion != 1) throw new InvalidDataException(Lang.IsBg ? "Неподдържан формат на пакета." : "Unsupported package format.");
             m.Packages = m.Packages ?? new List<PackageRef>();
             m.ManualApps = m.ManualApps ?? new List<ManualApp>();
             if (m.TimeoutMinutes <= 0) m.TimeoutMinutes = DefaultTimeout;

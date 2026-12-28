@@ -111,6 +111,7 @@ namespace OrclWAMP
             if(expert) Link(L("Scanner","Скенер"),()=>Launch("/scan"));
             Link(L("Applications","Приложения"),()=>Open(this,new AppsWindow()));
             Link(L("Updates","Обновления"),()=>Launch("/upgrade"));
+            Link(L("Protection","Защита"),()=>Open(this,new IntegrityWindow()));
             Link(L("Preferences","Предпочитания"),Preferences);
             page.Children.Add(LabelText(L("Overview","Общ преглед"),32,true));
             page.Children.Add(LabelText(Environment.MachineName+"   /   Windows "+Environment.OSVersion.Version+"   /   "+

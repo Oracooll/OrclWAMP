@@ -12,9 +12,9 @@ using static OrclWAMP.Lang;
 [assembly: AssemblyCompany("Oracooll")]
 [assembly: AssemblyProduct("OrclWAMP - Oracooll Winget App Migration Program")]
 [assembly: AssemblyCopyright("Copyright © Oracooll 2026 - MIT License")]
-[assembly: AssemblyVersion("1.5.6.0")]
-[assembly: AssemblyFileVersion("1.5.6.0")]
-[assembly: AssemblyInformationalVersion("1.5.006")]
+[assembly: AssemblyVersion("1.5.7.0")]
+[assembly: AssemblyFileVersion("1.5.7.0")]
+[assembly: AssemblyInformationalVersion("1.5.007")]
 [assembly: ComVisible(false)]
 // Opts into .NET 4.8 behaviour (e.g. long path support when copying personal files).
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
@@ -74,7 +74,7 @@ namespace OrclWAMP
         public const string RepoUrl = "https://github.com/Oracooll/OrclWAMP";
 
         public static string AppDir => Path.GetDirectoryName(Application.ExecutablePath);
-        public const string VersionText = "1.5.006";
+        public const string VersionText = "1.5.007";
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -116,7 +116,7 @@ namespace OrclWAMP
             if (manifest != null)
             {
                 Manifest m;
-                try { m = Manifest.Load(manifest); }
+                try { Integrity.Verify(manifest); m = Manifest.Load(manifest); }
                 catch (Exception ex)
                 {
                     MessageBox.Show(T("Could not read the package file:") + "\r\n" + manifest + "\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);

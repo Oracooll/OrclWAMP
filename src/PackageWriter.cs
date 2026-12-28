@@ -119,12 +119,12 @@ namespace OrclWAMP
             if (!string.Equals(Path.GetFullPath(exePath), Path.GetFullPath(destExe), StringComparison.OrdinalIgnoreCase))
                 File.Copy(exePath, destExe, true);
 
-            m.Save(Path.Combine(dir, Program.ManifestFileName));
             File.WriteAllText(Path.Combine(dir, "Install.cmd"), InstallCmd(), Encoding.ASCII);
             File.WriteAllText(Path.Combine(dir, "winget-packages.json"), WingetImportJson(m), Utf8NoBom);
             File.WriteAllText(Path.Combine(dir, "Install-Fallback.ps1"), FallbackScript(m), Utf8Bom);
             File.WriteAllText(Path.Combine(dir, ReportName), Report(m), Utf8NoBom);
             File.WriteAllText(Path.Combine(dir, "README.txt"), Readme(m), Utf8Bom);
+            Integrity.Seal(dir, m, opt.Cancel);
         }
 
         static string InstallCmd() =>
