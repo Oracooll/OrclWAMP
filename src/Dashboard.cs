@@ -113,6 +113,7 @@ namespace OrclWAMP
             Link(L("Updates","Обновления"),()=>Launch("/upgrade"));
             Link(L("Protection","Защита"),()=>Open(this,new IntegrityWindow()));
             Link(L("Snapshots","Архиви"),()=>Open(this,new BackupWindow()));
+            Link(L("Diagnostics","Диагностика"),()=>Open(this,new Diagnostics()));
             Link(L("Preferences","Предпочитания"),Preferences);
             page.Children.Add(LabelText(L("Overview","Общ преглед"),32,true));
             page.Children.Add(LabelText(Environment.MachineName+"   /   Windows "+Environment.OSVersion.Version+"   /   "+

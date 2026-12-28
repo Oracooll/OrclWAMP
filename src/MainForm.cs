@@ -738,7 +738,7 @@ namespace OrclWAMP
         {
             if (_busy) return;
             if (!Winget.IsAvailable) { Ui.Warn(this, T("winget is not available on this PC.")); return; }
-            using (var f = new UpgradeForm()) f.ShowDialog(this);
+            using (var f = new UpgradeWindow()) f.ShowDialog(this);
         }
 
         void ChooseSettings()

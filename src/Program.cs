@@ -12,9 +12,9 @@ using static OrclWAMP.Lang;
 [assembly: AssemblyCompany("Oracooll")]
 [assembly: AssemblyProduct("OrclWAMP - Oracooll Winget App Migration Program")]
 [assembly: AssemblyCopyright("Copyright © Oracooll 2026 - MIT License")]
-[assembly: AssemblyVersion("1.5.9.0")]
-[assembly: AssemblyFileVersion("1.5.9.0")]
-[assembly: AssemblyInformationalVersion("1.5.009")]
+[assembly: AssemblyVersion("1.5.10.0")]
+[assembly: AssemblyFileVersion("1.5.10.0")]
+[assembly: AssemblyInformationalVersion("1.5.010")]
 [assembly: ComVisible(false)]
 // Opts into .NET 4.8 behaviour (e.g. long path support when copying personal files).
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
@@ -58,6 +58,9 @@ namespace OrclWAMP
         public static string HelpText =>
             "OrclWAMP - Oracooll Winget App Migration Program\r\n\r\n" +
             "OrclWAMP.exe                       " + T("Open dashboard or restore an adjacent package") + "\r\n" +
+            "OrclWAMP.exe /wizard               " + Desktop.L("Open migration assistant","Отвори помощника за миграция") + "\r\n" +
+            "OrclWAMP.exe /diagnostics [file]   " + Desktop.L("View or save a system report","Преглед или запис на системен отчет") + "\r\n" +
+            "OrclWAMP.exe /verify <manifest>    " + Desktop.L("Check package integrity","Провери целостта на пакета") + "\r\n" +
             "OrclWAMP.exe /snapshot             " + Desktop.L("Run configured folder snapshot","Изпълни настроеното архивиране") + "\r\n" +
             "OrclWAMP.exe /scan                 " + T("Always open the scanner") + "\r\n" +
             "OrclWAMP.exe /restore [file]       " + T("Install apps from a migration package") + "\r\n" +
@@ -75,7 +78,7 @@ namespace OrclWAMP
         public const string RepoUrl = "https://github.com/Oracooll/OrclWAMP";
 
         public static string AppDir => Path.GetDirectoryName(Application.ExecutablePath);
-        public const string VersionText = "1.5.009";
+        public const string VersionText = "1.5.010";
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -91,6 +94,17 @@ namespace OrclWAMP
             AppDomain.CurrentDomain.UnhandledException += (s, e) => ShowError(e.ExceptionObject as Exception);
 
             CleanTemp();
+            if(args.Length>0 && args[0].Equals("/diagnostics",StringComparison.OrdinalIgnoreCase)){
+                if(args.Length==2)return Diagnostics.Report(args[1]);
+                if(args.Length!=1)return 2;
+                new System.Windows.Application().Run(new Diagnostics());return 0;
+            }
+            if(args.Length==2 && args[0].Equals("/verify",StringComparison.OrdinalIgnoreCase)){
+                try{Integrity.Verify(args[1]);return Manifest.Load(args[1]).Indexed?0:3;}catch{return 1;}
+            }
+            if(args.Length==1 && args[0].Equals("/wizard",StringComparison.OrdinalIgnoreCase)){
+                new System.Windows.Application().Run(new Wizard());return 0;
+            }
             if(args.Length==1 && string.Equals(args[0],"/snapshot",StringComparison.OrdinalIgnoreCase)) return BackupStore.RunScheduled();
             var o = Options.Parse(args);
             if (o.Error != null) { MessageBox.Show(o.Error + "\r\n\r\n" + Options.HelpText, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning); return 2; }
@@ -98,7 +112,7 @@ namespace OrclWAMP
 
             if (o.CsvPath != null || o.PackageDir != null) return Headless(o);
             if (o.Upgrade && o.Unattended) { _quiet = true; return AppUpdater.RunUnattended(); }
-            if (o.Upgrade) { Application.Run(new UpgradeForm()); return 0; }
+            if (o.Upgrade) { new System.Windows.Application().Run(new UpgradeWindow()); return 0; }
 
             string manifest = o.ManifestPath;
             if (manifest == null && !o.Scan)
@@ -124,6 +138,7 @@ namespace OrclWAMP
                     MessageBox.Show(T("Could not read the package file:") + "\r\n" + manifest + "\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return 1;
                 }
+                if(!o.Unattended && !o.Elevated){new System.Windows.Application().Run(new RestoreWindow(m,Path.GetFullPath(manifest)));return 0;}
                 var form = new RestoreForm(m, Path.GetFullPath(manifest), o.Unattended, o.Elevated, o.LauncherSid);
                 Application.Run(form);
                 return form.ExitCode;

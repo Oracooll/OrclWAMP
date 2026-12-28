@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.010
+- WPF restore and updates, diagnostics, help, portable report formats and new CLI options
+
 ## 1.5.009
 - Incremental folder snapshots, comparison, retention and scheduled backups
 
