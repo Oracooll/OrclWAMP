@@ -29,8 +29,10 @@ namespace OrclWAMP
                 BorderBrush=Paint("879DB8"), Padding=new Thickness(15,10,15,10), Margin=new Thickness(5),Cursor=Cursors.Hand };
             var template=new ControlTemplate(typeof(Button));
             var border=new FrameworkElementFactory(typeof(Border));
-            foreach(var dp in new[]{Border.BackgroundProperty,Border.BorderThicknessProperty,Border.BorderBrushProperty,Border.PaddingProperty})
-                border.SetValue(dp,new TemplateBindingExtension(dp));
+            border.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
+            border.SetValue(Border.BorderThicknessProperty,new TemplateBindingExtension(Control.BorderThicknessProperty));
+            border.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));
+            border.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
             border.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
             var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
@@ -40,7 +42,9 @@ namespace OrclWAMP
                 var hover=new Trigger {Property=prop,Value=true};
                 hover.Setters.Add(new Setter(UIElement.OpacityProperty,0.82));template.Triggers.Add(hover);
             }
-            b.Template=template;
+            var disabled=new Trigger{Property=UIElement.IsEnabledProperty,Value=false};
+            disabled.Setters.Add(new Setter(UIElement.OpacityProperty,0.5));template.Triggers.Add(disabled);
+            b.Template=template;b.ToolTip=caption;
             b.Click+=(s,e)=>{try {run();} catch(Exception ex){MessageBox.Show(ex.Message,Program.AppName);}};
             return b;
         }
@@ -55,6 +59,7 @@ namespace OrclWAMP
         readonly StackPanel nav=new StackPanel { Width=205, Background=Paint("102745") };
         TextBlock inventory;
         bool busy;
+        bool expert=AppSettings.Get("Expert")=="1";
         public Dashboard()
         {
             Title="OrclWAMP   /   "+Program.VersionText;
@@ -66,6 +71,25 @@ namespace OrclWAMP
             DockPanel.SetDock(rail,Dock.Left); root.Children.Add(rail);
             root.Children.Add(new ScrollViewer {Content=page,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             Content=root;
+            if(int.TryParse(AppSettings.Get("DashboardWidth"),out int width)) Width=Math.Max(MinWidth,width);
+            if(int.TryParse(AppSettings.Get("DashboardHeight"),out int height)) Height=Math.Max(MinHeight,height);
+            Width=Math.Min(Width,SystemParameters.WorkArea.Width);
+            Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+            Closing+=(s,e)=>{
+                if(IsVisible && WindowState==WindowState.Normal)
+                    AppSettings.Set(new System.Collections.Generic.Dictionary<string,string>{
+                        {"DashboardWidth",((int)ActualWidth).ToString()},{"DashboardHeight",((int)ActualHeight).ToString()}});
+            };
+            KeyDown+=(s,e)=>{
+                if(e.Key==Key.F5){Home();Check();}
+                if(Keyboard.Modifiers!=ModifierKeys.Control)return;
+                switch(e.Key){
+                    case Key.N:Create();break;
+                    case Key.O:Launch("/restore");break;
+                    case Key.U:Launch("/upgrade");break;
+                    case Key.Home:Home();break;
+                }
+            };
             Closed+=(s,e)=>stop.Cancel();
             Home();
         }
@@ -83,7 +107,7 @@ namespace OrclWAMP
             nav.Children.Add(brand);
             var v=LabelText("v"+Program.VersionText,13,false,"97C3FF");v.Margin=new Thickness(22,0,0,30);nav.Children.Add(v);
             Link(L("Overview","Общ преглед"),Home);
-            Link(L("Scanner","Скенер"),()=>Launch("/scan"));
+            if(expert) Link(L("Scanner","Скенер"),()=>Launch("/scan"));
             Link(L("Updates","Обновления"),()=>Launch("/upgrade"));
             Link(L("Preferences","Предпочитания"),Preferences);
             page.Children.Add(LabelText(L("Overview","Общ преглед"),32,true));
@@ -138,6 +162,10 @@ namespace OrclWAMP
         {
             page.Children.Clear();
             page.Children.Add(LabelText(L("Preferences","Предпочитания"),30,true));
+            page.Children.Add(ActionButton(expert?L("Switch to simple mode","Към опростен режим"):L("Show expert tools","Покажи експертните инструменти"),
+                ()=>{expert=!expert;AppSettings.Set("Expert",expert?"1":"0");Home();}));
+            page.Children.Add(LabelText(L("Ctrl+N   New package     Ctrl+O   Restore     Ctrl+U   Updates     F5   Check",
+                "Ctrl+N   Нов пакет     Ctrl+O   Възстановяване     Ctrl+U   Обновления     F5   Проверка")));
             foreach(ThemeMode mode in Enum.GetValues(typeof(ThemeMode)))
                 page.Children.Add(ActionButton(L(mode.ToString(),new[]{"Системна","Светла","Тъмна"}[(int)mode]),()=>{Theme.Mode=mode;Home();Preferences();},Theme.Mode==mode));
             page.Children.Add(LabelText(L("Language after restart","Език след рестартиране"),18,true));

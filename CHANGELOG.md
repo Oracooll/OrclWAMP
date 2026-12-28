@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.002
+- Simple and expert navigation, keyboard commands and saved layout
+
 ## 1.5.001
 - WPF dashboard, system inventory and recent packages
 

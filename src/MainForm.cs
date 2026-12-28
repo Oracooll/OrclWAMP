@@ -54,6 +54,12 @@ namespace OrclWAMP
             _lv.Columns.Add(T("Source"));
             _lv.Columns.Add(T("Note"));
             Ui.AutoSizeColumns(_lv, 300, 290, 120, 70, 280);
+            var saved=(AppSettings.Get("ScannerColumns")??"").Split(',');
+            for(int i=0;i<saved.Length && i<_lv.Columns.Count;i++)
+                if(int.TryParse(saved[i],out int pixels) && pixels>=40 && pixels<=2000)
+                    _lv.Columns[i].Width=Ui.S(pixels);
+            FormClosed+=(sender,args)=>AppSettings.Set("ScannerColumns",string.Join(",",_lv.Columns.Cast<ColumnHeader>()
+                .Select(c=>Math.Round(100.0*c.Width/Ui.S(100)))));
             _lv.ItemChecked += (s, e) =>
             {
                 if (_populating || !(e.Item.Tag is AppEntry a)) return;
