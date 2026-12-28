@@ -1,4 +1,4 @@
-﻿# Builds bin\OrclWAMP.exe - a single portable exe for .NET Framework 4.8 (built into Windows 10/11).
+# Builds bin\OrclWAMP.exe - a single portable exe for .NET Framework 4.8 (built into Windows 10/11).
 # Needs the Roslyn C# compiler, which comes with Visual Studio or the VS Build Tools (any edition).
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -6,6 +6,7 @@ $out = Join-Path $root 'bin'
 New-Item -ItemType Directory -Force $out | Out-Null
 
 function Find-Csc {
+    if ($env:ORCLWAMP_CSC) { return $env:ORCLWAMP_CSC }
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (Test-Path $vswhere) {
         $found = & $vswhere -latest -prerelease -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\Roslyn\csc.exe' | Select-Object -First 1
@@ -21,7 +22,7 @@ function Find-Csc {
 
 $csc = Find-Csc
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
-$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Runtime.Serialization.dll', 'System.Xml.dll' |
+$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Runtime.Serialization.dll', 'System.Xml.dll', 'System.Xml.Linq.dll', 'System.Xaml.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll', 'WPF\WindowsBase.dll', 'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll' |
     ForEach-Object { '/reference:' + (Join-Path $fw $_) }
 $sources = Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object { $_.FullName }
 
@@ -42,3 +43,5 @@ if (-not $env:GITHUB_ACTIONS -and (Split-Path $root -Leaf) -eq 'OrclWAMP-src') {
     Copy-Item (Join-Path $out 'OrclWAMP.exe') $release -Force
     Write-Host "Copied to $release" -ForegroundColor Green
 }
+
+

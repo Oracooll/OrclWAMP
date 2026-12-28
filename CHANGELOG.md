@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.001
+- WPF dashboard, system inventory and recent packages
+
 ## 1.4.002
 - **Unattended app updates**: `OrclWAMP.exe /upgrade /unattended` updates every app that has a newer winget version and isn't left out, without asking. When there is something to update it shows a tray icon (right-click it to open the log or stop after the current app) and a summary when it's done and writes a log to `%LOCALAPPDATA%\OrclWAMP\logs`.
 - **Weekly schedule**: App updates → **Weekly schedule…** creates a Windows Task Scheduler task that runs the unattended update once a week on the day and time you choose.

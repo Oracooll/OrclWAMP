@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -12,9 +12,9 @@ using static OrclWAMP.Lang;
 [assembly: AssemblyCompany("Oracooll")]
 [assembly: AssemblyProduct("OrclWAMP - Oracooll Winget App Migration Program")]
 [assembly: AssemblyCopyright("Copyright © Oracooll 2026 - MIT License")]
-[assembly: AssemblyVersion("1.4.2.0")]
-[assembly: AssemblyFileVersion("1.4.2.0")]
-[assembly: AssemblyInformationalVersion("1.4.002")]
+[assembly: AssemblyVersion("1.5.1.0")]
+[assembly: AssemblyFileVersion("1.5.1.0")]
+[assembly: AssemblyInformationalVersion("1.5.001")]
 [assembly: ComVisible(false)]
 // Opts into .NET 4.8 behaviour (e.g. long path support when copying personal files).
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
@@ -57,7 +57,7 @@ namespace OrclWAMP
 
         public static string HelpText =>
             "OrclWAMP - Oracooll Winget App Migration Program\r\n\r\n" +
-            "OrclWAMP.exe                       " + T("Scan this PC (or restore, if a package file is next to the exe)") + "\r\n" +
+            "OrclWAMP.exe                       " + T("Open dashboard or restore an adjacent package") + "\r\n" +
             "OrclWAMP.exe /scan                 " + T("Always open the scanner") + "\r\n" +
             "OrclWAMP.exe /restore [file]       " + T("Install apps from a migration package") + "\r\n" +
             "OrclWAMP.exe /restore /unattended  " + T("Install everything without asking") + "\r\n" +
@@ -74,7 +74,7 @@ namespace OrclWAMP
         public const string RepoUrl = "https://github.com/Oracooll/OrclWAMP";
 
         public static string AppDir => Path.GetDirectoryName(Application.ExecutablePath);
-        public const string VersionText = "1.4.002";
+        public const string VersionText = "1.5.001";
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -128,7 +128,8 @@ namespace OrclWAMP
             }
             else
             {
-                Application.Run(new MainForm());
+                if (o.Scan) Application.Run(new MainForm());
+                else new System.Windows.Application().Run(new Dashboard());
             }
             return 0;
         }
@@ -186,3 +187,5 @@ namespace OrclWAMP
         }
     }
 }
+
+

@@ -552,7 +552,7 @@ namespace OrclWAMP
                 if (opt.Folders != null) summary += F("• {0} personal folder(s), {1}", opt.Folders.Count, PersonalFiles.Size(opt.Folders.Sum(f => f.Bytes))) + "\r\n";
                 if (opt.Password != null) summary += T("• sensitive items protected with your password") + "\r\n";
                 summary += "\r\n" + T("On the new PC, open this folder and double-click Install.cmd.") + "\r\n\r\n" + T("Open the folder now?");
-                if (Ui.Ask(this, summary)) Ui.Open(dir);
+                AppSettings.Set("LastPackage", Path.Combine(dir,Program.ManifestFileName)); if (Ui.Ask(this, summary)) Ui.Open(dir);
             }
             catch (OperationCanceledException)
             {
@@ -574,7 +574,7 @@ namespace OrclWAMP
             using (var dlg = new SaveFileDialog { Filter = T("OrclWAMP app list (*.json)|*.json"), FileName = Environment.MachineName + "-apps.json" })
             {
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                try { m.Save(dlg.FileName); SetStatus(F("Saved {0}", dlg.FileName)); }
+                try { m.Save(dlg.FileName); AppSettings.Set("LastProfile", dlg.FileName); SetStatus(F("Saved {0}", dlg.FileName)); }
                 catch (Exception ex) { Ui.Error(this, ex.Message); }
             }
         }
@@ -756,3 +756,4 @@ namespace OrclWAMP
         }
     }
 }
+
