@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.008
+- Restore preview, pause and recover interrupted interactive installation queues
+
 ## 1.5.007
 - Verify package checksums and create password-protected archive copies
 

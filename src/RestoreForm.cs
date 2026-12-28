@@ -43,6 +43,9 @@ namespace OrclWAMP
         readonly ProgressBar _bar = new ProgressBar();
         readonly Label _status = Ui.Label("");
         readonly Button _startBtn, _cancelBtn, _retryBtn, _fixWingetBtn, _adminBtn;
+        readonly Button _pause, _preview;
+        bool _paused;
+        string _checkpoint;
         readonly object _logGate = new object();
         CancellationTokenSource _cts;
         bool _running, _busy, _wingetOk, _programmaticCheck, _closeWhenStopped, _elevating, _starting;
@@ -112,7 +115,23 @@ namespace OrclWAMP
             _cancelBtn.Enabled = false;
             _retryBtn = Ui.Button(T("Retry failed"), async (s, e) => await InstallAsync(true));
             _retryBtn.Enabled = false;
+            _pause = Ui.Button(IsBg ? "Пауза" : "Pause", (s, e) =>
+            {
+                _paused = !_paused;
+                _pause.Text = _paused ? (IsBg ? "Продължи" : "Resume") : (IsBg ? "Пауза" : "Pause");
+                if (_paused) Log(IsBg ? "Пауза преди следващото приложение." : "Will pause before the next app.");
+            });
+            _pause.Enabled = false;
+            _preview = Ui.Button(IsBg ? "Пробен преглед" : "Dry run", (s, e) =>
+            {
+                if (_busy || _running || _starting || _elevating) return;
+                var w = new RestorePreview(_m, _items.Where(i => i.Lvi.Checked).Select(i => i.Pkg).ToList(), _pin.Checked, _restart.Checked);
+                new System.Windows.Interop.WindowInteropHelper(w).Owner = Handle;
+                w.ShowDialog();
+            });
+            _preview.Enabled = false;
             buttons.Controls.Add(_startBtn);
+            if (!_unattended) { buttons.Controls.Add(_preview); buttons.Controls.Add(_pause); }
             buttons.Controls.Add(_cancelBtn);
             buttons.Controls.Add(_retryBtn);
             buttons.Controls.Add(Ui.Button(F("Manual apps && downloads ({0})", m.ManualApps.Count), (s, e) => OpenManualApps()));
@@ -144,7 +163,8 @@ namespace OrclWAMP
             headerBar.Dock = DockStyle.Fill;
             head.Controls.Add(headerBar);
             var info = new Label { AutoSize = true, Font = Ui.BoldFont, Margin = new Padding(Ui.S(3), Ui.S(4), Ui.S(3), Ui.S(2)) };
-            info.Text = F("{0} apps from \"{1}\"  ·  package created {2}", m.Packages.Count, m.SourceComputer, PackageWriter.FormatDate(m.CreatedUtc));
+            info.Text = F("{0} apps from \"{1}\"  ·  package created {2}", m.Packages.Count, m.SourceComputer, PackageWriter.FormatDate(m.CreatedUtc))
+                + (m.Indexed ? "   ·   OrclWAMP " + m.CreatorVersion + "   ·   SHA-256 ✓" : (IsBg ? "   ·   Без контролни суми" : "   ·   No checksums"));
             head.Controls.Add(info);
             var wingetRow = Ui.Flow(DockStyle.Fill);
             wingetRow.Padding = new Padding(0);
@@ -230,6 +250,21 @@ namespace OrclWAMP
             else if (_unattended) await RepairWingetAsync(); // one attempt only; marks installed apps itself on success
             if (_closeWhenStopped) { BeginInvokeSafe(Close); return; }
             _startBtn.Enabled = _wingetOk;
+            _preview.Enabled = !_unattended;
+            if (!_unattended && !IsDisposed)
+            {
+                try
+                {
+                    _checkpoint = BackupResume.PathFor(_manifestPath);
+                    var pending = BackupResume.Read(_checkpoint, _items.Count);
+                    if (pending != null && Ui.Ask(this, IsBg
+                        ? "Оставащи приложения от предишна сесия: " + pending.Count + ". Да бъдат ли избрани само те?"
+                        : "Select only the " + pending.Count + " pending apps from the previous session?"))
+                        for (int n = 0; n < _items.Count; n++)
+                            SetChecked(_items[n], pending.Contains(n) && !(_skipInstalled.Checked && _items[n].Installed));
+                }
+                catch (Exception ex) { Log(ex.Message); }
+            }
 
             // Unattended: each step runs only if nobody pressed Stop / closed the window in an earlier step.
             if (_unattended && Continue()) await ApplySettingsUnattendedAsync();
@@ -449,6 +484,7 @@ Write-Output 'Done'
             // Lock the UI *before* the first await so a second click can't start a parallel run.
             using var busy = Ui.Busy();
             _running = true;
+            _preview.Enabled = false;
             _cts = new CancellationTokenSource();
             var ct = _cts.Token;
             _startBtn.Enabled = _retryBtn.Enabled = _adminBtn.Enabled = _fixWingetBtn.Enabled = false;
@@ -460,6 +496,16 @@ Write-Output 'Done'
             try
             {
                 if (!await WaitForInternetAsync(ct)) return;
+                if (ct.IsCancellationRequested) return;
+                AppSettings.Set("LastRestore", _manifestPath);
+                _pause.Enabled = !_unattended;
+                var remaining = new HashSet<int>(queue.Select(i => _items.IndexOf(i)));
+                void Checkpoint()
+                {
+                    try { BackupResume.Write(_checkpoint, remaining); }
+                    catch (Exception ex) { Log(ex.Message); _checkpoint = null; }
+                }
+                Checkpoint();
                 Ui.KeepAwake(true);
                 sw = Stopwatch.StartNew();
                 _bar.Style = ProgressBarStyle.Continuous;
@@ -473,8 +519,11 @@ Write-Output 'Done'
                 int n = 0;
                 foreach (var i in queue)
                 {
+                    if (_paused) SetStatus(IsBg ? "Пауза" : "Paused");
+                    while (_paused && !ct.IsCancellationRequested) await Task.Delay(150);
                     if (ct.IsCancellationRequested) { SetItem(i, T("Skipped (stopped)"), Gray); i.Outcome = InstallOutcome.Cancelled; continue; }
                     n++;
+                    _pause.Enabled = !_unattended && n < queue.Count;
                     SetStatus(F("Installing {0} of {1}: {2}", n, queue.Count, i.Pkg.Name));
                     SetItem(i, T("Installing…"), Blue);
                     i.Lvi.EnsureVisible();
@@ -492,6 +541,8 @@ Write-Output 'Done'
                         case InstallOutcome.Installed:
                         case InstallOutcome.AlreadyInstalled:
                         case InstallOutcome.RebootRequired:
+                            remaining.Remove(_items.IndexOf(i));
+                            Checkpoint();
                             SetItem(i, text, Green); SetChecked(i, false); break;
                         case InstallOutcome.Cancelled:
                             SetItem(i, text, Gray); break;
@@ -536,6 +587,10 @@ Write-Output 'Done'
             {
                 Ui.KeepAwake(false);
                 _running = false;
+                _paused = false;
+                _pause.Text = IsBg ? "Пауза" : "Pause";
+                _pause.Enabled = false;
+                _preview.Enabled = !_unattended;
                 _cancelBtn.Enabled = false;
                 _startBtn.Enabled = _fixWingetBtn.Enabled = true;
                 _adminBtn.Enabled = !_starting;
