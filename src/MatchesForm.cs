@@ -1,63 +1,67 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using Forms = System.Windows.Forms;
 using static OrclWAMP.Lang;
 
 namespace OrclWAMP
 {
-    /// <summary>Lets the user confirm winget packages found by name for "manual" apps.</summary>
-    internal sealed class MatchesForm : Form
+    internal sealed class MatchesForm : Window, IDisposable
     {
-        readonly ListView _lv = Ui.ListView();
         public List<Scanner.WingetMatch> Result { get; } = new List<Scanner.WingetMatch>();
-
+        static string L(string en,string bg) => IsBg ? bg : en;
         public MatchesForm(List<Scanner.WingetMatch> matches)
         {
-            Ui.Init(this, T("winget packages found for manual apps"), 980, 560);
-            StartPosition = FormStartPosition.CenterParent;
-            ShowInTaskbar = false;
-            MinimizeBox = false;
-
-            _lv.Columns.Add(T("App on this PC"));
-            _lv.Columns.Add(T("winget package"));
-            _lv.Columns.Add(T("Package ID"));
-            _lv.Columns.Add(T("Source"));
-            Ui.AutoSizeColumns(_lv, 260, 240, 260, 80);
-            foreach (var m in matches)
+            Title = T("winget packages found for manual apps");
+            Width = 990; Height = 580; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            FontFamily = new System.Windows.Media.FontFamily("Segoe UI"); FontSize = 14;
+            var panel = new DockPanel { Margin = new Thickness(18) };
+            Content = panel;
+            var info = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,14),
+                Text = L("Choose one package per app. Check the ID. *Publisher is estimated from the package ID. Architecture comes from the displayed names.",
+                "Изберете по един пакет за приложение. Проверете идентификатора. *Издателят е предположение по идентификатора. Архитектурата се определя по имената.") };
+            DockPanel.SetDock(info,Dock.Top); panel.Children.Add(info);
+            var bottom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,14,0,0) };
+            DockPanel.SetDock(bottom,Dock.Bottom); panel.Children.Add(bottom);
+            var choices = new List<CheckBox>();
+            var rows = new StackPanel();
+            panel.Children.Add(new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto });
+            foreach(var m in matches)
             {
-                var it = new ListViewItem(m.Entry.Name) { Tag = m, Checked = m.Unique };
-                it.SubItems.Add(m.Row.Name);
-                it.SubItems.Add(m.Row.Id);
-                it.SubItems.Add(m.Row.Source.Length > 0 ? m.Row.Source : "winget");
-                it.ToolTipText = m.Unique ? T("Only package with exactly this name") : T("Several packages have this name – tick the right one (or none)");
-                _lv.Items.Add(it);
+                var cb = new CheckBox { Tag = m, IsChecked = m.Prior, Margin = new Thickness(3,8,3,8),
+                    Content = m.Entry.Name + "   →   " + m.Row.Name + "   ·   " + m.Row.Id + "   (" + m.Row.Source + ")\n" +
+                    m.Confidence + "    " + m.Entry.Publisher + "    " + Scanner.Architecture(m.Entry.Name) };
+                cb.Checked += (s,e) => {
+                    foreach(var other in choices)
+                        if (other != cb && ((Scanner.WingetMatch)other.Tag).Entry == m.Entry) other.IsChecked = false;
+                };
+                choices.Add(cb); rows.Children.Add(cb);
             }
-            Controls.Add(_lv);
-
-            var bottom = Ui.Flow(DockStyle.Bottom);
-            bottom.FlowDirection = FlowDirection.RightToLeft;
-            var cancel = Ui.Button(T("Cancel"), (s, e) => DialogResult = DialogResult.Cancel);
-            bottom.Controls.Add(cancel);
-            bottom.Controls.Add(Ui.Button(T("Install these with winget"), (s, e) => Accept(), true));
-            Controls.Add(bottom);
-
-            var info = Ui.InfoLabel(this, F("winget has packages with exactly the same name for {0} app(s). Ticked ones move to the automatic install list.", matches.Select(m => m.Entry).Distinct().Count()) + "\r\n" +
-                       T("Packages are matched by name only – check the publisher/ID before using them. Names with several matches start unticked."));
-            Controls.Add(info);
-            CancelButton = cancel;
-            Theme.Attach(this);
+            var remember = new CheckBox { Content = L("Remember choices","Запомни избора"), IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+            var accept = new Button { Content = T("Install these with winget"), Padding = new Thickness(14,7,14,7), Margin = new Thickness(14,0,8,0) };
+            accept.Click += (s,e) => {
+                var prefs = new Dictionary<string,string>();
+                foreach(var cb in choices)
+                {
+                    var m = (Scanner.WingetMatch)cb.Tag;
+                    if (cb.IsChecked == true) { Result.Add(m); prefs[Scanner.MatchKey(m.Entry)] = m.Preference; }
+                    else if (m.Prior && !prefs.ContainsKey(Scanner.MatchKey(m.Entry))) prefs[Scanner.MatchKey(m.Entry)] = "";
+                }
+                if (remember.IsChecked == true && prefs.Count > 0 && !AppSettings.Set(prefs))
+                    MessageBox.Show(this,L("Could not save choices.","Изборът не можа да се запише."));
+                DialogResult = true;
+            };
+            bottom.Children.Add(remember); bottom.Children.Add(accept);
+            bottom.Children.Add(new Button { IsCancel = true, Content = T("Cancel"), Padding = new Thickness(14,7,14,7) });
         }
-
-        void Accept()
+        public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {
-            // One package per app: the first ticked row wins.
-            foreach (ListViewItem it in _lv.CheckedItems)
-            {
-                var m = (Scanner.WingetMatch)it.Tag;
-                if (Result.All(r => r.Entry != m.Entry)) Result.Add(m);
-            }
-            DialogResult = DialogResult.OK;
+            new WindowInteropHelper(this).Owner = owner.Handle;
+            return base.ShowDialog() == true ? Forms.DialogResult.OK : Forms.DialogResult.Cancel;
         }
+        public void Dispose() { if (IsVisible) Close(); }
     }
 }

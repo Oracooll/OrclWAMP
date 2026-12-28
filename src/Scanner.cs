@@ -190,8 +190,9 @@ namespace OrclWAMP
                         else if (!id.StartsWith(@"MSIX\", StringComparison.OrdinalIgnoreCase) && info != null && info.TryGetValue(Norm(r.Name), out var ui))
                         { e.Publisher = ui.Publisher; e.Homepage = ui.Homepage; }
                     }
-                    else if (e.Name.IndexOf("Driver", StringComparison.OrdinalIgnoreCase) >= 0) e.Note = "Driver – get it from the hardware maker";
-                    else e.Note = "Not in winget – goes to the manual-install list";
+                    if (e.Category == AppCategory.NotAvailable && string.IsNullOrEmpty(e.Note))
+                        e.Note = e.Name.IndexOf("Driver", StringComparison.OrdinalIgnoreCase) >= 0
+                            ? "Driver – get it from the hardware maker" : "Not in winget – goes to the manual-install list";
                 }
                 result.Add(e);
             }
@@ -252,30 +253,72 @@ namespace OrclWAMP
         {
             public AppEntry Entry;
             public TableParser.Row Row;
-            public bool Unique; // the only package whose name equals the app's name
+            public bool Unique, Prior, PublisherHint;
+            public string Preference => Row.Source + "|" + Row.Id;
+            public string Confidence => Prior ? (IsBg ? "Потвърдено преди" : "Previously chosen") :
+                !Unique ? (IsBg ? "Няколко варианта" : "Ambiguous") :
+                PublisherHint ? (IsBg ? "Име + издател*" : "Name + publisher*") :
+                (IsBg ? "По име" : "Name only");
         }
 
-        /// <summary>
-        /// Looks up apps winget didn't link to a package (e.g. Store or renamed installs) by exact name.
-        /// Only identical names are returned; the user confirms every match.
-        /// </summary>
+        static readonly Dictionary<string,string> Aliases = new Dictionary<string,string> {
+            ["vscode"] = "Visual Studio Code", ["microsoftvisualstudiocode"] = "Visual Studio Code",
+            ["vlcmediaplayer"] = "VLC", ["foxitreader"] = "Foxit PDF Reader",
+            ["adobeacrobatreaderdc"] = "Adobe Acrobat Reader", ["googlechromestable"] = "Google Chrome"
+        };
+        internal static string Architecture(string name)
+        {
+            var m = Regex.Match(name ?? "", @"\b(arm64|x64|x86|32[ -]?bit|64[ -]?bit)\b", RegexOptions.IgnoreCase).Value.ToLowerInvariant();
+            return m.StartsWith("32") ? "x86" : m.StartsWith("64") ? "x64" : m;
+        }
+        static string Query(string name)
+        {
+            var q = Regex.Replace(Downloads.CleanName(name), @"\s*\(?arm64\)?$", "", RegexOptions.IgnoreCase).Trim();
+            return Aliases.TryGetValue(Norm(q), out var alias) ? alias : q;
+        }
+        internal static string MatchKey(AppEntry e) => "AppChoice." + Norm(Query(e.Name)) + "." + Norm(e.Publisher) + "." + Architecture(e.Name);
+        internal static bool SafeId(string id) => Regex.IsMatch(id ?? "", @"\A[A-Za-z0-9][A-Za-z0-9_.+\-]{0,255}\z");
+
+        internal static List<WingetMatch> Candidates(AppEntry e, IEnumerable<TableParser.Row> rows, string preferred)
+        {
+            var q = Norm(Query(e.Name));
+            var arch = Architecture(e.Name);
+            var list = new List<WingetMatch>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in rows)
+            {
+                if (!SafeId(row.Id) || !SafeId(row.Source) || Norm(Query(row.Name)) != q) continue;
+                var other = Architecture(row.Name);
+                if (arch != "" && other != "" && arch != other) continue;
+                var m = new WingetMatch { Entry = e, Row = row };
+                if (!seen.Add(m.Preference)) continue;
+                m.Prior = string.Equals(preferred, m.Preference, StringComparison.OrdinalIgnoreCase);
+                var vendor = Norm(row.Id.Split('.')[0]);
+                m.PublisherHint = vendor.Length >= 3 && Norm(e.Publisher).StartsWith(vendor, StringComparison.Ordinal);
+                list.Add(m);
+            }
+            foreach (var m in list) m.Unique = list.Count == 1;
+            return list.OrderByDescending(m => m.Prior).ThenByDescending(m => m.PublisherHint).ToList();
+        }
+
+        /// <summary>Suggestions only. The user must confirm every mapping even when a preference exists.</summary>
         public static async Task<List<WingetMatch>> FindWingetMatchesAsync(IList<AppEntry> apps, Action<int, int, string> progress, CancellationToken ct)
         {
             var result = new List<WingetMatch>();
+            var prefs = AppSettings.Snapshot() ?? new Dictionary<string,string>();
             for (int i = 0; i < apps.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
                 var e = apps[i];
                 progress?.Invoke(i + 1, apps.Count, e.Name);
-                var q = Downloads.CleanName(e.Name);
-                if (q.Length < 2) continue;
-                var r = await Winget.RunAsync("search --name " + Winget.Quote(q) + " --accept-source-agreements" + Winget.NoInteract, null, ct, TimeSpan.FromMinutes(2));
-                var nq = Norm(q);
-                var exact = TableParser.Parse(r.Output)
-                    .Where(x => !x.Id.EndsWith("…") && Norm(x.Name) == nq)
-                    .GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
-                    .ToList();
-                foreach (var x in exact) result.Add(new WingetMatch { Entry = e, Row = x, Unique = exact.Count == 1 });
+                var q = Query(e.Name);
+                if (Norm(q).Length < 2 || q.StartsWith("-") || q.Any(char.IsControl)) continue;
+                var r = await Winget.RunAsync("search --name " + Winget.Quote(q) + " --source winget --accept-source-agreements" + Winget.NoInteract, null, ct, TimeSpan.FromMinutes(2));
+                if (r.ExitCode != 0) continue;
+                var rows = TableParser.Parse(r.Output);
+                foreach (var row in rows) row.Source = "winget";
+                prefs.TryGetValue(MatchKey(e), out var preferred);
+                result.AddRange(Candidates(e, rows, preferred));
             }
             ct.ThrowIfCancellationRequested();
             return result;

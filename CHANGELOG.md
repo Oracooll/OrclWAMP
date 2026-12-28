@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.004
+- Review package matches, aliases and remembered choices in WPF
+
 ## 1.5.003
 - Seven-step WPF migration assistant with review and size estimate
 
