@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.005
+- WPF application manager with catalogue, favourites, history and batch operations
+
 ## 1.5.004
 - Review package matches, aliases and remembered choices in WPF
 
