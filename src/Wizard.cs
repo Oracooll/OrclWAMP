@@ -10,7 +10,7 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class Wizard : Window
+    internal sealed class Wizard : Window, System.Windows.Forms.IWin32Window
     {
         readonly string[] steps={L("Applications","Приложения"),L("Windows preferences","Настройки на Windows"),
             L("App preferences","Настройки на приложенията"),L("Personal folders","Лични папки"),
@@ -30,6 +30,8 @@ namespace OrclWAMP
         CancellationTokenSource job;
         int step;
         bool pin;
+        public IntPtr Handle=>new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        public Wizard(bool scan):this(){if(scan)Loaded+=(s,e)=>Scan();}
         public Wizard()
         {
             Width=850;Height=690;MinWidth=560;MinHeight=420;
@@ -59,6 +61,69 @@ namespace OrclWAMP
             c.Click+=(s,e)=>change(c.IsChecked==true);Add(c);return c;
         }
         static void Set(HashSet<string> set,string id,bool add){if(add)set.Add(id);else set.Remove(id);}
+        void Profile(bool save)
+        {
+            if(save){
+                var dlg=new Microsoft.Win32.SaveFileDialog{Filter="OrclWAMP|*.orclwamp.json",FileName="Applications.orclwamp.json"};
+                if(dlg.ShowDialog(this)!=true)return;
+                if(Path.GetFileName(dlg.FileName).Equals(Program.ManifestFileName,StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(L("Choose a profile name.","Избери име за профила."));
+                MainForm.BuildManifest(apps,pin,false,false,Manifest.DefaultTimeout).Save(dlg.FileName);
+                AppSettings.Set("LastProfile",dlg.FileName);status.Text=dlg.FileName;
+            }else{
+                var dlg=new Microsoft.Win32.OpenFileDialog{Filter="OrclWAMP / winget|*.json"};
+                if(dlg.ShowDialog(this)!=true)return;
+                var m=Manifest.Load(dlg.FileName);
+                if(apps.Count>0 && MessageBox.Show(this,L("Replace this list?","Замяна на текущия списък?"),Title,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                apps=m.Packages.Select(p=>new AppEntry{Name=p.Name,Id=p.Id,Source=p.Source,Version=p.Version,
+                    Selected=true,ManuallyAdded=true,Category=p.Source.Equals("msstore",StringComparison.OrdinalIgnoreCase)?AppCategory.Store:AppCategory.Winget}).ToList();
+                apps.AddRange(m.ManualApps.Select(p=>new AppEntry{Name=p.Name,Id=p.Id,Publisher=p.Publisher,Homepage=p.Homepage,
+                    Note=p.Note,DownloadUrl=p.DownloadUrl,Version=p.Version,Category=AppCategory.NotAvailable,Selected=true,ManuallyAdded=true}));
+                AppSettings.Set("LastProfile",dlg.FileName);
+                pin=m.PinVersions;filter="";Draw();
+            }
+        }
+        void Scan()=>Run(async ct=>{
+            var list=await Task.Run(()=>Scanner.ScanAsync(null,ct));
+            ct.ThrowIfCancellationRequested();
+            var previous=apps.ToLookup(a=>a.Id+"|"+a.Name,StringComparer.OrdinalIgnoreCase);
+            foreach(var app in list){
+                var old=previous[app.Id+"|"+app.Name].FirstOrDefault();
+                if(old!=null)app.Selected=old.Selected;
+            }
+            list.AddRange(apps.Where(a=>a.ManuallyAdded&&!list.Any(b=>string.Equals(a.Id,b.Id,StringComparison.OrdinalIgnoreCase))).ToList());
+            apps=list;Draw();
+        });
+        void Catalogue()
+        {
+            using(var dialog=new SearchForm()){
+                if(dialog.ShowDialog(this)!=System.Windows.Forms.DialogResult.OK)return;
+                foreach(var item in dialog.Result){
+                    var found=apps.FirstOrDefault(a=>a.IsInstallable&&string.Equals(item.Id,a.Id,StringComparison.OrdinalIgnoreCase));
+                    if(found!=null)found.Selected=true;
+                    else{item.ManuallyAdded=item.Selected=true;apps.Add(item);}
+                }
+                filter="";Draw();
+            }
+        }
+        void Match()=>Run(async ct=>{
+            var manual=apps.Where(a=>a.Category==AppCategory.NotAvailable).ToList();
+            var matches=await Scanner.FindWingetMatchesAsync(manual,(i,n,name)=>status.Text=i+" / "+n+"    "+name,ct);
+            ct.ThrowIfCancellationRequested();
+            if(matches.Count==0){status.Text=Lang.T("No winget packages found for the manual apps.");return;}
+            using(var dialog=new MatchesForm(matches)){
+                if(dialog.ShowDialog(this)!=System.Windows.Forms.DialogResult.OK)return;
+                foreach(var m in dialog.Result){
+                    var found=apps.FirstOrDefault(a=>a.IsInstallable&&string.Equals(m.Row.Id,a.Id,StringComparison.OrdinalIgnoreCase));
+                    if(found!=null){found.Selected=true;apps.Remove(m.Entry);continue;}
+                    var e=m.Entry;
+                    e.Id=m.Row.Id;e.Version=m.Row.Version;e.Source=string.IsNullOrEmpty(m.Row.Source)?"winget":m.Row.Source;
+                    e.Category=e.Source.Equals("msstore",StringComparison.OrdinalIgnoreCase)?AppCategory.Store:AppCategory.Winget;
+                    e.ManuallyAdded=e.Selected=true;e.DownloadUrl=e.Homepage="";
+                }
+                Draw();
+            }
+        });
         void Draw()
         {
             body.Children.Clear();scroll.ScrollToTop();
@@ -72,16 +137,19 @@ namespace OrclWAMP
             if(step==0)
             {
                 Note(L("Start with a scan or continue with settings and files only.","Сканирай или продължи само с настройки и файлове."));
-                Add(ActionButton(L("Scan this computer","Сканирай компютъра"),()=>Run(async ct=>{
-                    var list=await Task.Run(()=>Scanner.ScanAsync(null,ct));
-                    ct.ThrowIfCancellationRequested();
-                    var previous=apps.ToLookup(a=>a.Id+"|"+a.Name,StringComparer.OrdinalIgnoreCase);
-                    foreach(var app in list){
-                        var old=previous[app.Id+"|"+app.Name].FirstOrDefault();
-                        if(old!=null)app.Selected=old.Selected;
-                    }
-                    apps=list;Draw();
-                }),true));
+                Add(ActionButton(L("Scan this computer","Сканирай компютъра"),Scan,true));
+                var tools=new WrapPanel();
+                tools.Children.Add(ActionButton(L("Add from winget","Добави от winget"),Catalogue));
+                if(apps.Any(a=>a.Category==AppCategory.NotAvailable))tools.Children.Add(ActionButton(L("Match manual apps","Намери съвпадения"),Match));
+                tools.Children.Add(ActionButton(L("Open profile","Отвори профил"),()=>Profile(false)));
+                if(apps.Count>0){
+                    tools.Children.Add(ActionButton(L("Save profile","Запази профил"),()=>Profile(true)));
+                    tools.Children.Add(ActionButton(L("Export CSV","Експорт CSV"),()=>{
+                        var dlg=new Microsoft.Win32.SaveFileDialog{Filter="CSV|*.csv",FileName="Apps.csv"};
+                        if(dlg.ShowDialog(this)==true)PackageWriter.WriteCsv(dlg.FileName,apps);
+                    }));
+                }
+                Add(tools);
                 Add(ActionButton(L("Template · Recommended Windows settings","Шаблон · Препоръчани настройки на Windows"),
                     ()=>{settings.UnionWith(WinSettings.DefaultIds.Where(id=>!WinSettings.Find(id).Sensitive));status.Text=settings.Count+" Windows";}));
                 Add(ActionButton(L("Template · Apps only (clear other choices)","Шаблон · Само приложения (изчисти другите избори)"),
@@ -89,9 +157,19 @@ namespace OrclWAMP
                 Option(L("Keep exact versions where available","Запази точните версии, когато са налични"),pin,v=>pin=v);
                 if(apps.Count>0){
                     var search=new TextBox{Text=filter,Margin=new Thickness(6),Padding=new Thickness(6),ToolTip=Lang.T("Search")};Add(search);
+                    var selection=new WrapPanel();Add(selection);
                     var rows=apps.Select(a=>Option(a.Name+"    "+(a.IsInstallable?a.Id:L("Manual","Ръчно")),a.Selected,v=>a.Selected=v)).ToList();
                     void Filter(){filter=search.Text;foreach(var row in rows)row.Visibility=((TextBlock)row.Content).Text.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0?Visibility.Visible:Visibility.Collapsed;}
                     search.TextChanged+=(s,e)=>Filter();Filter();
+                    void Mark(bool? selected){
+                        for(int i=0;i<rows.Count;i++)if(rows[i].Visibility==Visibility.Visible){
+                            apps[i].Selected=selected??!apps[i].Selected;
+                            rows[i].IsChecked=apps[i].Selected;
+                        }
+                    }
+                    selection.Children.Add(ActionButton(L("All visible","Всички видими"),()=>Mark(true)));
+                    selection.Children.Add(ActionButton(L("None","Нито едно"),()=>Mark(false)));
+                    selection.Children.Add(ActionButton(L("Invert","Обърни избора"),()=>Mark(null)));
                 }
             }
             if(step==1){
@@ -125,13 +203,14 @@ namespace OrclWAMP
                 Note(L("Personal files are not encrypted. Use a trusted drive.","Личните файлове не са криптирани. Използвай доверен носител."));
                 foreach(var f in chosen)Note(f.SourcePath+"   "+PersonalFiles.Size(f.Bytes));
             }
-            if(step==6){Note(destination);Add(ActionButton(L("Open folder","Отвори папката"),()=>Ui.Open(destination)));foreach(var line in log)Note(line);}
+            if(step==6){Note(destination);Note(L("Check the log below for items skipped or not copied.","Прегледай журнала по-долу за пропуснати или некопирани записи."));Add(ActionButton(L("Open folder","Отвори папката"),()=>Ui.Open(destination)));foreach(var line in log)Note(line);}
         }
         void Pick(bool output)
         {
             using(var dlg=new System.Windows.Forms.FolderBrowserDialog()){
                 if(dlg.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
                 string path=dlg.SelectedPath;
+                if(!output && Path.GetPathRoot(path)==path)throw new IOException(Lang.T("Please choose a folder, not a whole drive."));
                 if(output)destination=Path.Combine(path,PackageWriter.FolderName+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss"));
                 else if(!folders.Any(f=>string.Equals(f.SourcePath,path,StringComparison.OrdinalIgnoreCase)))
                     folders.Add(new FolderData{Key="Custom",Name=new DirectoryInfo(path).Name,SourcePath=path});

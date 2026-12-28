@@ -1,62 +1,78 @@
-using System.Drawing;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using Forms = System.Windows.Forms;
 using static OrclWAMP.Lang;
+using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    /// <summary>Asks for a password; with <c>confirm</c> it must be typed twice (used when protecting a package).</summary>
     internal static class PasswordDialog
     {
         public const int MinLength = 8;
-
-        public static string Ask(IWin32Window owner, string prompt, bool confirm)
+        internal static string Validate(string first,string second,bool confirm)
         {
-            using (var f = new Form())
+            if (confirm && first.Length < MinLength) return F("Use at least {0} characters.", MinLength);
+            if (confirm && first != second) return T("The two passwords are different.");
+            return first.Length == 0 ? T("Please enter the password.") : "";
+        }
+
+        sealed class Entry : Grid
+        {
+            readonly PasswordBox secret = new PasswordBox { Padding = new Thickness(7), FontSize = 16 };
+            readonly TextBox plain = new TextBox { Padding = new Thickness(7), FontSize = 16, IsUndoEnabled = false, Visibility = Visibility.Collapsed };
+            public Entry(string label)
             {
-                Ui.Init(f, Program.AppName + " – " + T("Password"), 520, confirm ? 300 : 230);
-                f.MinimumSize = new Size(Ui.S(420), Ui.S(confirm ? 280 : 210));
-                f.StartPosition = FormStartPosition.CenterParent;
-                f.FormBorderStyle = FormBorderStyle.FixedDialog;
-                f.MaximizeBox = f.MinimizeBox = false;
-                f.ShowInTaskbar = false;
-
-                var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(Ui.S(12)), AutoSize = true };
-                body.Controls.Add(new Label { Text = prompt, AutoSize = true, MaximumSize = new Size(Ui.S(470), 0), Margin = new Padding(0, 0, 0, Ui.S(8)) });
-                var pw1 = new TextBox { UseSystemPasswordChar = true, Width = Ui.S(460) };
-                var pw2 = new TextBox { UseSystemPasswordChar = true, Width = Ui.S(460) };
-                var show = new CheckBox { Text = T("Show password"), AutoSize = true };
-                show.CheckedChanged += (s, e) => pw1.UseSystemPasswordChar = pw2.UseSystemPasswordChar = !show.Checked;
-                body.Controls.Add(pw1);
-                if (confirm)
-                {
-                    body.Controls.Add(new Label { Text = T("Type it again:"), AutoSize = true, Margin = new Padding(0, Ui.S(8), 0, Ui.S(2)) });
-                    body.Controls.Add(pw2);
-                }
-                body.Controls.Add(show);
-                var error = new Label { AutoSize = true, ForeColor = Theme.Fail, Tag = "keepcolor" };
-                body.Controls.Add(error);
-
-                var buttons = Ui.Flow(DockStyle.Bottom);
-                buttons.FlowDirection = FlowDirection.RightToLeft;
-                var cancel = Ui.Button(T("Cancel"), null); cancel.DialogResult = DialogResult.Cancel;
-                var ok = Ui.Button(T("OK"), null, true);
-                ok.Click += (s, e) =>
-                {
-                    if (confirm && pw1.Text.Length < MinLength) { error.Text = F("Use at least {0} characters.", MinLength); return; }
-                    if (confirm && pw1.Text != pw2.Text) { error.Text = T("The two passwords are different."); return; }
-                    if (pw1.Text.Length == 0) { error.Text = T("Please enter the password."); return; }
-                    f.DialogResult = DialogResult.OK;
-                };
-                buttons.Controls.Add(cancel);
-                buttons.Controls.Add(ok);
-                f.Controls.Add(body);
-                f.Controls.Add(buttons);
-                f.AcceptButton = ok;
-                f.CancelButton = cancel;
-                Theme.Attach(f);
-                f.Shown += (s, e) => pw1.Focus();
-                return f.ShowDialog(owner) == DialogResult.OK ? pw1.Text : null;
+                Margin = new Thickness(6);
+                Children.Add(secret); Children.Add(plain);
+                System.Windows.Automation.AutomationProperties.SetName(secret,label);
+                System.Windows.Automation.AutomationProperties.SetName(plain,label);
             }
+            public string Value => secret.Visibility == Visibility.Visible ? secret.Password : plain.Text;
+            public void Activate() => secret.Focus();
+            public void Reveal(bool visible)
+            {
+                if (visible) { plain.Text = secret.Password; secret.Clear(); }
+                else { secret.Password = plain.Text; plain.Clear(); }
+                secret.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+                plain.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            public void ClearBoth() { secret.Clear(); plain.Clear(); }
+        }
+
+        public static string Ask(Forms.IWin32Window owner, string prompt, bool confirm)
+        {
+            var dialog = new Window { Title = Program.AppName + "   /   " + T("Password"), Width = 580, Height = confirm ? 470 : 355,
+                MinWidth = 390, MinHeight = 260, Background = CanvasColor, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            if (owner is Window w) dialog.Owner = w;
+            else if (owner != null) new WindowInteropHelper(dialog).Owner = owner.Handle;
+            var body = new StackPanel { Margin = new Thickness(20) };
+            dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            body.Children.Add(LabelText(prompt));
+            var first = new Entry(T("Password"));
+            var second = new Entry(T("Type it again:"));
+            body.Children.Add(first);
+            if (confirm) { body.Children.Add(LabelText(T("Type it again:"))); body.Children.Add(second); }
+            var show = new CheckBox { Content = T("Show password"), Foreground = Ink, FontSize = 14, Margin = new Thickness(6) };
+            show.Checked += (s,e) => { first.Reveal(true); second.Reveal(true); };
+            show.Unchecked += (s,e) => { first.Reveal(false); second.Reveal(false); };
+            body.Children.Add(show);
+            var error = LabelText("",14,false,Theme.IsDark ? "FFA0A0" : "AB2424");
+            body.Children.Add(error);
+            var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+            body.Children.Add(buttons);
+            var ok = ActionButton(T("OK"),() => {
+                error.Text = Validate(first.Value,second.Value,confirm);
+                if (error.Text == "") dialog.DialogResult = true;
+                else error.BringIntoView();
+            },true);
+            ok.IsDefault = true;
+            var cancel = ActionButton(T("Cancel"),() => dialog.DialogResult = false);
+            cancel.IsCancel = true;
+            buttons.Children.Add(ok); buttons.Children.Add(cancel);
+            dialog.Loaded += (s,e) => first.Activate();
+            try { return dialog.ShowDialog() == true ? first.Value : null; }
+            finally { first.ClearBoth(); second.ClearBoth(); }
         }
     }
 }

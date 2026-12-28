@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.000
+- WPF scanner, profile controls, app and settings dialogs, personal files, weekly scheduling and direct restore actions. The classic scanner is available via /classic and advanced restore retains its compatibility mode.
+- Stage package replacements and preserve the previous package. Reject unrelated output folders. Compare file content before skipping same-size files with matching timestamps.
+- Updated snapshot validation, settings-only restore, diagnostic history and automated tests. See [release notes](docs/RELEASE.md) and [verification](docs/Review.md).
+
 ## 1.5.010
 - WPF restore and updates, diagnostics, help, portable report formats and new CLI options
 

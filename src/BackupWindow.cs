@@ -41,6 +41,8 @@ namespace OrclWAMP
             row.Children.Add(ActionButton(L("Back up now", "Архивирай сега"), () => Start(false), true));
             page.Children.Add(row);
             page.Children.Add(LabelText(L("Schedule while signed in", "График при влязъл потребител"), 18, true));
+            page.Children.Add(LabelText(L("Saved schedule at opening   ", "Записан график при отваряне   ") +
+                (string.IsNullOrEmpty(AppSettings.Get("SnapshotFrequency")) ? "—" : frequency.SelectedItem + "   " + hour.SelectedItem), 14));
             page.Children.Add(LabelText(L("Weekly starts at the next chosen hour and repeats every seven days. The schedule uses the saved folders.",
                 "Седмичната задача започва при следващото настъпване на избрания час и се повтаря на седем дни. Използва записаните папки."), 14));
             var schedule = new WrapPanel();

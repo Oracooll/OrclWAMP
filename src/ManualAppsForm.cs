@@ -1,140 +1,132 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using Color = System.Drawing.Color;
 using static OrclWAMP.Lang;
+using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    /// <summary>
-    /// Apps winget can't install: shows a download link only where OrclWAMP is sure of it,
-    /// and downloads them one by one or all at once into Downloads\OrclWAMP.
-    /// </summary>
-    internal sealed class ManualAppsForm : Form
+    internal sealed class ManualAppsForm : PackagePicker
     {
-        sealed class Row
+        internal sealed class Row : INotifyPropertyChanged
         {
             public ManualApp App;
             public LinkKind Kind;
             public string Url, Note, File;
-            public ListViewItem Lvi;
-            public Func<Color> Color = () => Theme.Text;
+            public string Name => App.Name;
+            public string Version => App.Version;
+            public string Publisher => App.Publisher;
+            public string Link => Downloads.KindText(Kind);
+            public bool Tick { get; set; } = true;
+            public string Status { get; private set; }
+            public Brush TextColor { get; private set; } = Ink;
             public bool CanDownload => Kind == LinkKind.Direct || Kind == LinkKind.Custom;
             public bool HasLink => Kind != LinkKind.None;
+            public string Hint => (HasLink ? Url : T("No download link OrclWAMP can be sure of – right-click > Set download link…")) + "\n" + Status;
+            public event PropertyChangedEventHandler PropertyChanged;
+            public void Set(string message,Color color)
+            {
+                Status = message;
+                TextColor = new SolidColorBrush(System.Windows.Media.Color.FromRgb(color.R,color.G,color.B));
+                PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(""));
+            }
         }
 
-        readonly List<Row> _rows = new List<Row>();
-        readonly ListView _lv = Ui.ListView();
-        readonly Label _status = Ui.Label("");
-        readonly Action _changed, _openChecklist;
+        internal readonly List<Row> Rows = new List<Row>();
+        readonly Action _changed;
         readonly Button _dlTicked, _dlAll, _stop;
+        readonly TextBlock info = LabelText("",14);
         CancellationTokenSource _cts;
-        bool _running;
-
-        /// <param name="apps">The apps; link edits are written into these objects.</param>
-        /// <param name="changed">Called after the user changed a link (caller persists it).</param>
-        /// <param name="openChecklist">Optional: opens the printable HTML checklist.</param>
-        public ManualAppsForm(IList<ManualApp> apps, Action changed, Action openChecklist)
+        bool _running,_closeAfterStop;
+        public ManualAppsForm(IList<ManualApp> apps,Action changed,Action openChecklist) : base(T("Manual apps & downloads"),1180,665)
         {
             _changed = changed;
-            _openChecklist = openChecklist;
-            Ui.Init(this, Program.AppName + " " + Program.VersionText + " – " + T("Manual apps & downloads"), 1150, 640);
-            StartPosition = FormStartPosition.CenterParent;
-
-            _lv.Columns.Add(T("App"));
-            _lv.Columns.Add(T("Version"));
-            _lv.Columns.Add(T("Publisher"));
-            _lv.Columns.Add(T("Download link"));
-            _lv.Columns.Add(T("Status"));
-            Ui.AutoSizeColumns(_lv, 280, 110, 170, 170, 360);
-            foreach (var a in apps.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
+            top.Children.Add(info);
+            Column("App","Name",235); Column("Version","Version",110); Column("Publisher","Publisher",155);
+            Column("Download link","Link",165); Column("Status","Status",390);
+            var style = new Style(typeof(ListViewItem));
+            style.Setters.Add(new Setter(Control.ForegroundProperty,new Binding("TextColor")));
+            style.Setters.Add(new Setter(Control.ToolTipProperty,new Binding("Hint")));
+            style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(3,5,3,5)));
+            list.ItemContainerStyle = style;
+            foreach(var app in apps.OrderBy(x => x.Name,StringComparer.CurrentCultureIgnoreCase))
             {
-                var r = new Row { App = a };
-                r.Lvi = new ListViewItem(a.Name) { Tag = r, Checked = true };
-                r.Lvi.SubItems.Add(a.Version);
-                r.Lvi.SubItems.Add(a.Publisher);
-                r.Lvi.SubItems.Add("");
-                r.Lvi.SubItems.Add("");
-                _rows.Add(r);
-                _lv.Items.Add(r.Lvi);
-                Resolve(r);
+                var r = new Row { App = app };
+                Rows.Add(r); Resolve(r);
             }
-            _lv.ItemActivate += async (s, e) => { var r = Selected().FirstOrDefault(); if (r != null) await ActivateAsync(r); };
-            _lv.ContextMenuStrip = BuildMenu();
-            Controls.Add(_lv);
-
-            var bottom = Ui.Flow(DockStyle.Bottom);
-            _dlTicked = Ui.Button(T("Download ticked"), async (s, e) => await DownloadManyAsync(_rows.Where(r => r.Lvi.Checked).ToList()), true);
-            _dlAll = Ui.Button(T("Download all"), async (s, e) => await DownloadManyAsync(_rows.ToList()));
-            _stop = Ui.Button(T("Stop"), (s, e) => _cts?.Cancel());
-            _stop.Enabled = false;
-            bottom.Controls.Add(_dlTicked);
-            bottom.Controls.Add(_dlAll);
-            bottom.Controls.Add(_stop);
-            bottom.Controls.Add(Ui.Button(T("Open downloads folder"), (s, e) => OpenFolder()));
-            if (openChecklist != null) bottom.Controls.Add(Ui.Button(T("Printable checklist"), (s, e) => _openChecklist()));
-            bottom.Controls.Add(_status);
-            Controls.Add(bottom);
-
-            int direct = _rows.Count(r => r.CanDownload), pages = _rows.Count(r => r.HasLink && !r.CanDownload), none = _rows.Count(r => !r.HasLink);
-            var info = Ui.InfoLabel(this, F("{0} apps can't be installed by winget.  {1} can be downloaded directly, {2} have an official download page, {3} have no link OrclWAMP can be sure of.", _rows.Count, direct, pages, none) + "\r\n" +
-                       F("Double-click an app to download it (or open its page). Right-click to set your own link. Files are saved to: {0}", Downloads.DownloadFolder));
-            Controls.Add(info);
-            Controls.Add(Ui.HeaderBar(T("Manual apps & downloads")));
-
-            Theme.Attach(this, () => { foreach (var r in _rows) r.Lvi.ForeColor = r.Color(); });
-            FormClosing += (s, e) =>
-            {
-                if (_running) { _cts?.Cancel(); e.Cancel = true; _closeAfterStop = true; }
-            };
+            list.ItemsSource = Rows; list.ContextMenu = Menu();
+            list.ContextMenuOpening += (s,e) => { if (_running || list.SelectedItems.Count == 0) e.Handled = true; };
+            _dlTicked = ActionButton(T("Download ticked"),() => Start(() => DownloadManyAsync(Rows.Where(r => r.Tick).ToList())),true);
+            _dlAll = ActionButton(T("Download all"),() => Start(() => DownloadManyAsync(Rows.ToList())));
+            _stop = ActionButton(T("Stop"),() => _cts?.Cancel()); _stop.IsEnabled = false;
+            buttons.Children.Add(_dlTicked); buttons.Children.Add(_dlAll); buttons.Children.Add(_stop);
+            buttons.Children.Add(ActionButton(T("Open downloads folder"),OpenFolder));
+            if (openChecklist != null) buttons.Children.Add(ActionButton(T("Printable checklist"),openChecklist));
+            Summarize();
+            Closing += (s,e) => { if (_running) { e.Cancel = true; _closeAfterStop = true; _cts?.Cancel(); } };
         }
-
-        bool _closeAfterStop;
-
-        ContextMenuStrip BuildMenu()
+        void Summarize()
         {
-            var cm = new ContextMenuStrip();
-            cm.Items.Add(T("Download / open link"), null, async (s, e) => { foreach (var r in Selected()) await ActivateAsync(r, runIfDownloaded: false); });
-            cm.Items.Add(T("Run downloaded installer"), null, (s, e) => { var r = Selected().FirstOrDefault(x => x.File != null); if (r != null) Run(r); });
-            cm.Items.Add(T("Show file in folder"), null, (s, e) =>
-            {
-                var r = Selected().FirstOrDefault(x => x.File != null && File.Exists(x.File));
-                if (r != null) Process.Start("explorer.exe", "/select,\"" + r.File + "\"")?.Dispose();
-            });
-            cm.Items.Add(new ToolStripSeparator());
-            cm.Items.Add(T("Set download link…"), null, (s, e) => { var r = Selected().FirstOrDefault(); if (r != null) EditLink(r); });
-            cm.Items.Add(T("Copy link"), null, (s, e) => { var r = Selected().FirstOrDefault(x => x.HasLink); if (r != null) Clipboard.SetText(r.Url); });
-            cm.Items.Add(T("Open publisher website"), null, (s, e) =>
-            {
-                var r = Selected().FirstOrDefault(x => Downloads.IsWebUrl(x.App.Homepage));
-                if (r != null) Ui.Open(r.App.Homepage); else Ui.Info(this, T("No publisher website is known for this app."));
-            });
-            cm.Items.Add(T("Search the web for this app"), null, (s, e) => { var r = Selected().FirstOrDefault(); if (r != null) Ui.Open(Downloads.SearchUrl(r.App.Name)); });
-            return cm;
+            info.Text = F("{0} apps can't be installed by winget.  {1} can be downloaded directly, {2} have an official download page, {3} have no link OrclWAMP can be sure of.",
+                Rows.Count, Rows.Count(r => r.CanDownload),Rows.Count(r => r.HasLink && !r.CanDownload),Rows.Count(r => !r.HasLink)) + "\r\n" +
+                F("Double-click an app to download it (or open its page). Right-click to set your own link. Files are saved to: {0}", Downloads.DownloadFolder);
         }
-
-        List<Row> Selected() => _lv.SelectedItems.Cast<ListViewItem>().Select(i => (Row)i.Tag).ToList();
-
+        async void Start(Func<Task> work)
+        {
+            if (_running) return;
+            try { await work(); }
+            catch(Exception ex) { status.Text = ex.Message; }
+        }
+        protected override void ActivateRow(object selected) => Start(() => ActivateAsync((Row)selected));
+        List<Row> Selected() => list.SelectedItems.Cast<Row>().ToList();
+        ContextMenu Menu()
+        {
+            var menu = new ContextMenu();
+            void ActionItem(string name,Action action)
+            {
+                var item = new MenuItem { Header = T(name) };
+                item.Click += (s,e) => {
+                    if (_running || list.SelectedItems.Count == 0) return;
+                    try { action(); } catch(Exception ex) { status.Text = ex.Message; }
+                };
+                menu.Items.Add(item);
+            }
+            ActionItem("Download / open link",() => Start(() => Selected().Count == 1 ? ActivateAsync(Selected()[0],false) : DownloadManyAsync(Selected())));
+            ActionItem("Run downloaded installer",() => { var r = Selected().FirstOrDefault(x => File.Exists(x.File)); if (r != null) Run(r); });
+            ActionItem("Show file in folder",() => {
+                var r = Selected().FirstOrDefault(x => File.Exists(x.File));
+                if (r != null) Process.Start("explorer.exe","/select," + Winget.Quote(r.File))?.Dispose();
+            });
+            menu.Items.Add(new Separator());
+            ActionItem("Set download link…",() => EditLink(Selected()[0]));
+            ActionItem("Copy link",() => { var r = Selected().FirstOrDefault(x => x.HasLink); if (r != null) Clipboard.SetText(r.Url); });
+            ActionItem("Open publisher website",() => {
+                var r = Selected().FirstOrDefault(x => Downloads.IsWebUrl(x.App.Homepage));
+                if (r != null) Ui.Open(r.App.Homepage.Trim()); else Ui.Info(this,T("No publisher website is known for this app."));
+            });
+            ActionItem("Search the web for this app",() => Ui.Open(Downloads.SearchUrl(Selected()[0].Name)));
+            return menu;
+        }
         void Resolve(Row r)
         {
-            r.Kind = Downloads.Resolve(r.App, out r.Url, out r.Note);
-            r.Lvi.SubItems[3].Text = Downloads.KindText(r.Kind);
-            r.Lvi.ToolTipText = r.HasLink ? r.Url : T("No download link OrclWAMP can be sure of – right-click > Set download link…");
-            if (r.File == null)
-                SetStatus(r, r.Note.Length > 0 ? Lang.Note(r.Note) : r.HasLink ? "" : T("Install manually (right-click for options)"), r.HasLink ? (Func<Color>)(() => Theme.Text) : () => Theme.Muted);
+            r.Kind = Downloads.Resolve(r.App,out r.Url,out r.Note);
+            r.File = null;
+            r.Set(r.Note.Length > 0 ? Lang.Note(r.Note) : r.HasLink ? "" : T("Install manually (right-click for options)"),r.HasLink ? Theme.Text : Theme.Muted);
         }
-
-        void SetStatus(Row r, string text, Func<Color> color)
+        void SetStatus(Row r,string text,Func<Color> color)
         {
-            if (InvokeRequired) { BeginInvoke(new Action(() => SetStatus(r, text, color))); return; }
-            r.Lvi.SubItems[4].Text = text;
-            r.Color = color;
-            r.Lvi.ForeColor = color();
+            if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(() => SetStatus(r,text,color))); return; }
+            r.Set(text,color());
         }
 
         async Task ActivateAsync(Row r, bool runIfDownloaded = true)
@@ -158,8 +150,8 @@ namespace OrclWAMP
             _running = true;
             _cts = new CancellationTokenSource();
             var ct = _cts.Token;
-            _dlTicked.Enabled = _dlAll.Enabled = false;
-            _stop.Enabled = true;
+            _dlTicked.IsEnabled = _dlAll.IsEnabled = false;
+            _stop.IsEnabled = true;
             int downloaded = 0, opened = 0, failed = 0;
             try
             {
@@ -167,7 +159,7 @@ namespace OrclWAMP
                 for (int i = 0; i < files.Count && !ct.IsCancellationRequested; i++)
                 {
                     var r = files[i];
-                    _status.Text = F("Downloading {0} of {1}: {2}", i + 1, files.Count, r.App.Name);
+                    status.Text = F("Downloading {0} of {1}: {2}", i + 1, files.Count, r.App.Name);
                     var res = await DownloadOneAsync(r, ct);
                     if (res == 1) downloaded++; else if (res == 2) opened++; else if (res == 0) failed++;
                 }
@@ -178,6 +170,7 @@ namespace OrclWAMP
                 {
                     foreach (var r in pages)
                     {
+                        if (ct.IsCancellationRequested) break;
                         Ui.Open(r.Url);
                         SetStatus(r, r.Kind == LinkKind.WebApp ? T("Opened web app – install it from the browser menu") : T("Opened download page"), () => Theme.Busy);
                         opened++;
@@ -186,7 +179,7 @@ namespace OrclWAMP
                 }
 
                 int none = rows.Count(r => !r.HasLink);
-                _status.Text = ct.IsCancellationRequested ? T("Stopped.")
+                status.Text = ct.IsCancellationRequested ? T("Stopped.")
                     : none > 0 ? F("{0} downloaded, {1} page(s) opened, {2} failed, {3} without a link.", downloaded, opened, failed, none)
                                : F("{0} downloaded, {1} page(s) opened, {2} failed.", downloaded, opened, failed);
                 if (askForPages && !ct.IsCancellationRequested && (downloaded > 0 || none > 0))
@@ -199,19 +192,22 @@ namespace OrclWAMP
             finally
             {
                 _running = false;
-                _stop.Enabled = false;
-                _dlTicked.Enabled = _dlAll.Enabled = true;
-                if (_closeAfterStop) BeginInvoke(new Action(Close));
+                _stop.IsEnabled = false;
+                _dlTicked.IsEnabled = _dlAll.IsEnabled = true;
+                _cts.Dispose(); _cts = null;
+                if (_closeAfterStop) _ = Dispatcher.BeginInvoke(new Action(Close));
             }
         }
 
         /// <returns>1 = downloaded, 2 = link was a web page (opened), 0 = failed, -1 = stopped</returns>
         async Task<int> DownloadOneAsync(Row r, CancellationToken ct)
         {
+            r.File = null;
             SetStatus(r, T("Downloading…"), () => Theme.Busy);
             try
             {
                 var path = await Downloads.DownloadAsync(r.Url, r.App.Name, p => SetStatus(r, T("Downloading…") + " " + p, () => Theme.Busy), ct);
+                ct.ThrowIfCancellationRequested();
                 if (path == null)
                 {
                     Ui.Open(r.Url);
@@ -251,42 +247,32 @@ namespace OrclWAMP
             if (url.Length > 0 && !Downloads.IsWebUrl(url)) { Ui.Warn(this, T("That isn't a web address (it must start with https:// or http://).")); return; }
             r.App.DownloadUrl = url;
             Resolve(r);
+            Summarize();
             _changed?.Invoke();
         }
 
-        string Prompt(string title, string text, string value)
+        string Prompt(string title,string text,string value)
         {
-            using (var f = new Form())
-            {
-                Ui.Init(f, title, 640, 220);
-                f.MinimumSize = new Size(Ui.S(420), Ui.S(200));
-                f.StartPosition = FormStartPosition.CenterParent;
-                f.FormBorderStyle = FormBorderStyle.FixedDialog;
-                f.MaximizeBox = f.MinimizeBox = false;
-                f.ShowInTaskbar = false;
-                var tb = new TextBox { Text = value, Dock = DockStyle.Top };
-                var lbl = new Label { Text = text, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, Ui.S(6)) };
-                var buttons = Ui.Flow(DockStyle.Bottom);
-                buttons.FlowDirection = FlowDirection.RightToLeft;
-                var cancel = Ui.Button(T("Cancel"), null); cancel.DialogResult = DialogResult.Cancel;
-                var ok = Ui.Button(T("OK"), null, true); ok.DialogResult = DialogResult.OK;
-                buttons.Controls.Add(cancel);
-                buttons.Controls.Add(ok);
-                var body = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Ui.S(12)) };
-                body.Controls.Add(tb);
-                body.Controls.Add(lbl);
-                f.Controls.Add(body);
-                f.Controls.Add(buttons);
-                f.AcceptButton = ok;
-                f.CancelButton = cancel;
-                Theme.Attach(f);
-                return f.ShowDialog(this) == DialogResult.OK ? tb.Text : null;
-            }
+            var dialog = new Window { Title = title, Owner = this, Width = 640, Height = 260,
+                MinWidth = 390, MinHeight = 210, Background = CanvasColor, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var body = new StackPanel { Margin = new Thickness(18) };
+            dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            body.Children.Add(LabelText(text));
+            var field = new TextBox { Text = value, Padding = new Thickness(6), FontSize = 14, Margin = new Thickness(6) };
+            body.Children.Add(field);
+            var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+            body.Children.Add(actions);
+            var ok = ActionButton(T("OK"),() => dialog.DialogResult = true,true);
+            ok.IsDefault = true;
+            var cancel = ActionButton(T("Cancel"),() => dialog.DialogResult = false);
+            cancel.IsCancel = true;
+            actions.Children.Add(ok); actions.Children.Add(cancel);
+            dialog.Loaded += (s,e) => field.Focus();
+            return dialog.ShowDialog() == true ? field.Text : null;
         }
-
         static void OpenFolder()
         {
-            try { Directory.CreateDirectory(Downloads.DownloadFolder); } catch { }
+            Directory.CreateDirectory(Downloads.DownloadFolder);
             Ui.Open(Downloads.DownloadFolder);
         }
     }

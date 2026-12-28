@@ -115,9 +115,10 @@ namespace OrclWAMP
             var path = Path.Combine(dir, name);
             string parent = dir;
             Plain(dir);
-            foreach (var part in name.Split('\\').TakeWhile((_, i) => i < name.Count(c => c == '\\')))
+            string[] parts = name.Split('\\');
+            for (int i = 0; i < parts.Length - 1; i++)
             {
-                parent = Path.Combine(parent, part);
+                parent = Path.Combine(parent, parts[i]);
                 Directory.CreateDirectory(parent);
                 Plain(parent);
             }

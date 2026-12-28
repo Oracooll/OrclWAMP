@@ -12,9 +12,9 @@ using static OrclWAMP.Lang;
 [assembly: AssemblyCompany("Oracooll")]
 [assembly: AssemblyProduct("OrclWAMP - Oracooll Winget App Migration Program")]
 [assembly: AssemblyCopyright("Copyright © Oracooll 2026 - MIT License")]
-[assembly: AssemblyVersion("1.5.10.0")]
-[assembly: AssemblyFileVersion("1.5.10.0")]
-[assembly: AssemblyInformationalVersion("1.5.010")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
+[assembly: AssemblyInformationalVersion("1.6.000")]
 [assembly: ComVisible(false)]
 // Opts into .NET 4.8 behaviour (e.g. long path support when copying personal files).
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
@@ -57,7 +57,7 @@ namespace OrclWAMP
 
         public static string HelpText =>
             "OrclWAMP - Oracooll Winget App Migration Program\r\n\r\n" +
-            "OrclWAMP.exe                       " + T("Open dashboard or restore an adjacent package") + "\r\n" +
+            "OrclWAMP.exe                       " + Desktop.L("Open dashboard or restore an adjacent package","Начален екран или пакет до програмата") + "\r\n" +
             "OrclWAMP.exe /wizard               " + Desktop.L("Open migration assistant","Отвори помощника за миграция") + "\r\n" +
             "OrclWAMP.exe /diagnostics [file]   " + Desktop.L("View or save a system report","Преглед или запис на системен отчет") + "\r\n" +
             "OrclWAMP.exe /verify <manifest>    " + Desktop.L("Check package integrity","Провери целостта на пакета") + "\r\n" +
@@ -78,7 +78,7 @@ namespace OrclWAMP
         public const string RepoUrl = "https://github.com/Oracooll/OrclWAMP";
 
         public static string AppDir => Path.GetDirectoryName(Application.ExecutablePath);
-        public const string VersionText = "1.5.010";
+        public const string VersionText = "1.6.000";
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
@@ -94,6 +94,9 @@ namespace OrclWAMP
             AppDomain.CurrentDomain.UnhandledException += (s, e) => ShowError(e.ExceptionObject as Exception);
 
             CleanTemp();
+            if(args.Length==1 && args[0].Equals("/classic",StringComparison.OrdinalIgnoreCase)){
+                Application.Run(new MainForm());return 0;
+            }
             if(args.Length>0 && args[0].Equals("/diagnostics",StringComparison.OrdinalIgnoreCase)){
                 if(args.Length==2)return Diagnostics.Report(args[1]);
                 if(args.Length!=1)return 2;
@@ -145,7 +148,7 @@ namespace OrclWAMP
             }
             else
             {
-                if (o.Scan) Application.Run(new MainForm());
+                if (o.Scan) new System.Windows.Application().Run(new Wizard(true));
                 else new System.Windows.Application().Run(new Dashboard());
             }
             return 0;

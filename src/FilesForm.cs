@@ -1,345 +1,162 @@
 using System;
-using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using Forms=System.Windows.Forms;
 using static OrclWAMP.Lang;
+using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    /// <summary>Personal files. Old PC: choose folders for the package. New PC: copy them back.</summary>
-    internal sealed class FilesForm : Form
+    internal sealed class FilesForm : Window, Forms.IWin32Window, IDisposable
     {
         sealed class Row
         {
             public FolderData Folder;
-            public string Target;        // new PC
-            public bool OneDrive;
-            public ListViewItem Lvi;
+            public string Target;
+            public CheckBox Check;
+            public TextBlock Info;
+            public StackPanel Panel;
         }
-
-        readonly FilesPack _pack;
-        readonly string _filesDir;
-        readonly List<Row> _rows = new List<Row>();
-        readonly ListView _lv = Ui.ListView();
-        readonly TextBox _log = new TextBox();
-        readonly Label _status = Ui.Label("");
-        readonly ProgressBar _bar = new ProgressBar { Dock = DockStyle.Bottom };
-        readonly ComboBox _mode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
-        Button _goBtn, _stopBtn;
-        CancellationTokenSource _cts;
-        bool _busy;
-
-        /// <summary>Old PC: the chosen folders (with measured sizes).</summary>
-        public List<FolderData> Selected { get; } = new List<FolderData>();
-        /// <summary>New PC: what was copied (for the migration report).</summary>
-        public CopyResult Result { get; private set; }
-
-        /// <summary>Old PC.</summary>
-        public FilesForm(IEnumerable<FolderData> preselected)
+        readonly FilesPack pack;
+        readonly string source;
+        readonly List<Row> rows=new List<Row>();
+        readonly StackPanel list=new StackPanel();
+        readonly WrapPanel bar=new WrapPanel();
+        readonly TextBlock status=LabelText("");
+        readonly TextBox log=new TextBox{Height=115,IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        readonly ComboBox mode=new ComboBox{Margin=new Thickness(5),Padding=new Thickness(7)};
+        CancellationTokenSource job;
+        readonly Button stop;
+        public List<FolderData> Selected {get;}=new List<FolderData>();
+        public CopyResult Result {get; private set;}
+        public IntPtr Handle=>new WindowInteropHelper(this).Handle;
+        public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {
-            Build(T("Personal files to take along"));
-            _lv.Columns.Add(T("Folder"));
-            _lv.Columns.Add(T("Location"));
-            _lv.Columns.Add(T("Size"));
-            _lv.Columns.Add(T("Files"));
-            _lv.Columns.Add(T("Note"));
-            Ui.AutoSizeColumns(_lv, 150, 380, 90, 80, 300);
-            var pre = preselected?.ToList();
-            foreach (var k in PersonalFiles.Known)
-            {
-                var path = PersonalFiles.KnownPath(k.Key);
-                if (path == null || !Directory.Exists(path)) continue;
-                bool od = PersonalFiles.IsOneDrive(path);
-                bool on = pre != null ? pre.Any(p => p.Key == k.Key) : !od && k.Key != "Downloads";
-                AddRow(new FolderData { Key = k.Key, Name = k.Name, SourcePath = path }, on, od);
+            new WindowInteropHelper(this).Owner=owner.Handle;
+            return base.ShowDialog()==true?Forms.DialogResult.OK:Forms.DialogResult.Cancel;
+        }
+        public void Dispose(){if(IsVisible)Close();}
+        FilesForm(string name)
+        {
+            Width=930;Height=690;MinWidth=590;MinHeight=460;Background=CanvasColor;
+            WindowStartupLocation=WindowStartupLocation.CenterOwner;Title=name;
+            var root=new DockPanel{Margin=new Thickness(22)};Content=root;
+            void Dock(UIElement el,Dock side){DockPanel.SetDock(el,side);root.Children.Add(el);}
+            Dock(LabelText(name,24,true),System.Windows.Controls.Dock.Top);
+            var bottom=new DockPanel();
+            stop=ActionButton(T("Stop"),()=>job?.Cancel());stop.IsEnabled=false;
+            DockPanel.SetDock(stop,System.Windows.Controls.Dock.Right);
+            bottom.Children.Add(stop);bottom.Children.Add(status);
+            Dock(bottom,System.Windows.Controls.Dock.Bottom);
+            Dock(bar,System.Windows.Controls.Dock.Bottom);
+            Dock(log,System.Windows.Controls.Dock.Bottom);
+            root.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+            Closing+=(s,e)=>{if(job!=null){e.Cancel=true;job.Cancel();}};
+        }
+        public FilesForm(IEnumerable<FolderData> previous):this(T("Personal files to take along"))
+        {
+            log.Visibility=Visibility.Collapsed;
+            foreach(var k in PersonalFiles.Known){
+                string path=PersonalFiles.KnownPath(k.Key);
+                if(Directory.Exists(path))Add(new FolderData{Key=k.Key,Name=k.Name,SourcePath=path},previous?.Any(f=>f.Key==k.Key)??(!PersonalFiles.IsOneDrive(path)&&k.Key!="Downloads"));
             }
-            if (pre != null) foreach (var c in pre.Where(p => p.Key == "Custom")) AddRow(c, true, PersonalFiles.IsOneDrive(c.SourcePath));
-            _lv.ItemChecked += (s, e) => UpdateTotal();
-            Controls.Add(_lv);
-
-            var bottom = Ui.Flow(DockStyle.Bottom);
-            bottom.FlowDirection = FlowDirection.RightToLeft;
-            var cancel = Ui.Button(T("Cancel"), (s, e) => { _cts?.Cancel(); DialogResult = DialogResult.Cancel; });
-            bottom.Controls.Add(cancel);
-            bottom.Controls.Add(Ui.Button(T("Use these folders"), (s, e) => Accept(), true));
-            bottom.Controls.Add(Ui.Button(T("Remove folder"), (s, e) => RemoveCustom()));
-            bottom.Controls.Add(Ui.Button(T("Add folder…"), (s, e) => AddCustom()));
-            bottom.Controls.Add(_status);
-            CancelButton = cancel;
-            Controls.Add(bottom);
-            Controls.Add(Ui.InfoLabel(this, T("These folders are copied into the migration package (make sure the USB drive is big enough) and put back on the new PC. " +
-                                              "Folders kept in OneDrive are not ticked – they come back by themselves when you sign in to OneDrive.")));
-            Controls.Add(Ui.HeaderBar(T("Personal files")));
-            Theme.Attach(this, Recolor);
-            Shown += async (s, e) => await MeasureAsync();
-            FormClosing += (s, e) => _cts?.Cancel();
-        }
-
-        /// <summary>New PC.</summary>
-        public FilesForm(FilesPack pack, string filesDir)
-        {
-            _pack = pack;
-            _filesDir = filesDir;
-            Build(T("Copy personal files to this PC"));
-            _lv.Columns.Add(T("Folder"));
-            _lv.Columns.Add(T("Size"));
-            _lv.Columns.Add(T("Files"));
-            _lv.Columns.Add(T("Copy to"));
-            _lv.Columns.Add(T("Status"));
-            Ui.AutoSizeColumns(_lv, 160, 90, 80, 380, 260);
-            foreach (var f in pack.Folders)
-            {
-                var r = new Row { Folder = f, Target = PersonalFiles.DefaultTarget(f, pack.SourceComputer) };
-                r.Lvi = new ListViewItem(f.DisplayName) { Tag = r, Checked = true, ToolTipText = T("Was:") + " " + f.SourcePath };
-                r.Lvi.SubItems.Add(PersonalFiles.Size(f.Bytes));
-                r.Lvi.SubItems.Add(f.FileCount.ToString());
-                r.Lvi.SubItems.Add(r.Target);
-                r.Lvi.SubItems.Add("");
-                _rows.Add(r);
-                _lv.Items.Add(r.Lvi);
-            }
-            _lv.ItemActivate += (s, e) => ChangeTarget();
-            _lv.ItemCheck += (s, e) => { if (_busy) e.NewValue = e.CurrentValue; };
-
-            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
-            split.Panel1.Controls.Add(_lv);
-            _log.Multiline = true; _log.ReadOnly = true; _log.ScrollBars = ScrollBars.Both; _log.WordWrap = false;
-            _log.Dock = DockStyle.Fill; _log.Font = new Font("Consolas", 9F);
-            split.Panel2.Controls.Add(_log);
-            Controls.Add(split);
-
-            var bottom = Ui.Flow(DockStyle.Bottom);
-            _goBtn = Ui.Button(T("Copy ticked folders"), async (s, e) => await CopyAsync(), true);
-            _stopBtn = Ui.Button(T("Stop"), (s, e) => _cts?.Cancel());
-            _stopBtn.Enabled = false;
-            bottom.Controls.Add(_goBtn);
-            bottom.Controls.Add(_stopBtn);
-            bottom.Controls.Add(Ui.Button(T("Change destination…"), (s, e) => ChangeTarget()));
-            bottom.Controls.Add(Ui.Label(T("If a file already exists:")));
-            _mode.Items.AddRange(new object[] { T("Keep both (rename the copy)"), T("Skip it"), T("Replace it") });
-            _mode.SelectedIndex = 0;
-            _mode.Width = Ui.S(280);
-            _mode.Anchor = AnchorStyles.Left;
-            bottom.Controls.Add(_mode);
-            bottom.Controls.Add(Ui.LogPaneButton(split));
-            bottom.Controls.Add(_status);
-            Controls.Add(bottom);
-            _bar.Height = Ui.S(14);
-            Controls.Add(_bar);
-            Controls.Add(Ui.InfoLabel(this, F("Personal files from \"{0}\" ({1} in total). Identical files are skipped automatically. Double-click a folder to change where it goes.",
-                                              pack.SourceComputer, PersonalFiles.Size(pack.Folders.Sum(f => f.Bytes)))));
-            Controls.Add(Ui.HeaderBar(T("Personal files")));
-            Theme.Attach(this);
-            FormClosing += (s, e) =>
-            {
-                if (!_busy) return;
-                if (!Ui.Ask(this, T("Files are still being copied. Stop and close?"))) { e.Cancel = true; return; }
-                _cts?.Cancel();
-            };
-        }
-
-        void Build(string title)
-        {
-            Ui.Init(this, Program.AppName + " " + Program.VersionText + " – " + title, 1060, 620);
-            StartPosition = FormStartPosition.CenterParent;
-            ShowInTaskbar = false;
-        }
-
-        // ---------------------------------------------------------------- old PC
-
-        void AddRow(FolderData f, bool on, bool oneDrive)
-        {
-            var r = new Row { Folder = f, OneDrive = oneDrive };
-            r.Lvi = new ListViewItem(f.DisplayName) { Tag = r, Checked = on };
-            r.Lvi.SubItems.Add(f.SourcePath);
-            r.Lvi.SubItems.Add(f.Bytes > 0 ? PersonalFiles.Size(f.Bytes) : T("measuring…"));
-            r.Lvi.SubItems.Add(f.FileCount > 0 ? f.FileCount.ToString() : "");
-            r.Lvi.SubItems.Add(oneDrive ? T("Kept in OneDrive – comes back by itself") : "");
-            if (oneDrive) r.Lvi.ForeColor = Theme.Muted;
-            _rows.Add(r);
-            _lv.Items.Add(r.Lvi);
-        }
-
-        void Recolor() { foreach (var r in _rows) r.Lvi.ForeColor = r.OneDrive ? Theme.Muted : Theme.Text; }
-
-        async Task MeasureAsync()
-        {
-            _cts = new CancellationTokenSource();
-            var ct = _cts.Token;
-            _status.Text = T("Measuring folders…");
-            foreach (var r in _rows.ToList())
-            {
-                if (ct.IsCancellationRequested || IsDisposed) return;
-                if (r.Folder.Bytes > 0) continue;
-                try
-                {
-                    var (bytes, files) = await Task.Run(() => PersonalFiles.Measure(r.Folder.SourcePath, ct));
-                    if (IsDisposed) return;
-                    r.Folder.Bytes = bytes; r.Folder.FileCount = files;
-                    r.Lvi.SubItems[2].Text = PersonalFiles.Size(bytes);
-                    r.Lvi.SubItems[3].Text = files.ToString();
+            if(previous!=null)foreach(var f in previous.Where(f=>f.Key=="Custom"))Add(f,true);
+            bar.Children.Add(ActionButton(T("Add folder…"),()=>{
+                using(var d=new Forms.FolderBrowserDialog()){
+                    if(d.ShowDialog(this)!=Forms.DialogResult.OK)return;
+                    string path=d.SelectedPath;
+                    if(Path.GetPathRoot(path)==path){MessageBox.Show(this,T("Please choose a folder, not a whole drive."));return;}
+                    if(rows.Any(r=>string.Equals(r.Folder.SourcePath,path,StringComparison.OrdinalIgnoreCase)))return;
+                    Add(new FolderData{Key="Custom",Name=Path.GetFileName(path),SourcePath=path},true);
+                    Run(false);
                 }
-                catch (OperationCanceledException) { return; }
-                UpdateTotal();
-            }
-            if (!IsDisposed) UpdateTotal();
+            }));
+            bar.Children.Add(ActionButton(T("Use these folders"),()=>Run(true),true));
+            Loaded+=(s,e)=>Run(false);
         }
-
-        void UpdateTotal()
+        public FilesForm(FilesPack data,string filesDir):this(T("Copy personal files to this PC"))
         {
-            var sel = _rows.Where(r => r.Lvi.Checked).ToList();
-            _status.Text = F("{0} folder(s), {1} selected", sel.Count, PersonalFiles.Size(sel.Sum(r => r.Folder.Bytes)));
+            pack=data;source=filesDir;
+            foreach(var f in data.Folders)Add(f,true);
+            foreach(string item in new[]{T("Keep both (rename the copy)"),T("Skip it"),T("Replace it")})mode.Items.Add(item);
+            mode.SelectedIndex=0;
+            bar.Children.Add(mode);bar.Children.Add(ActionButton(T("Copy ticked folders"),()=>Run(false),true));
+            Total();
         }
-
-        void AddCustom()
+        void Add(FolderData f,bool selected)
         {
-            using (var dlg = new FolderBrowserDialog { Description = T("Choose a folder to take along"), ShowNewFolderButton = false })
-            {
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                var path = dlg.SelectedPath;
-                if (_rows.Any(r => string.Equals(r.Folder.SourcePath, path, StringComparison.OrdinalIgnoreCase))) return;
-                if (Path.GetPathRoot(path) == path) { Ui.Warn(this, T("Please choose a folder, not a whole drive.")); return; }
-                AddRow(new FolderData { Key = "Custom", Name = Path.GetFileName(path.TrimEnd('\\')), SourcePath = path }, true, PersonalFiles.IsOneDrive(path));
-                var r = _rows.Last();
-                Task.Run(() => PersonalFiles.Measure(path, CancellationToken.None)).ContinueWith(t =>
-                {
-                    if (IsDisposed || t.IsFaulted) return;
-                    r.Folder.Bytes = t.Result.Bytes; r.Folder.FileCount = t.Result.Files;
-                    r.Lvi.SubItems[2].Text = PersonalFiles.Size(t.Result.Bytes);
-                    r.Lvi.SubItems[3].Text = t.Result.Files.ToString();
-                    UpdateTotal();
-                }, TaskScheduler.FromCurrentSynchronizationContext());
-            }
+            var r=new Row{Folder=f,Panel=new StackPanel(),Check=new CheckBox{Content=f.DisplayName,IsChecked=selected,Foreground=Ink,
+                FontSize=16,Margin=new Thickness(6)},Info=LabelText("",13)};
+            r.Target=pack==null?f.SourcePath:PersonalFiles.DefaultTarget(f,pack.SourceComputer);
+            r.Check.Click+=(s,e)=>Total();
+            var line=new WrapPanel();line.Children.Add(r.Check);
+            if(pack!=null)line.Children.Add(ActionButton(T("Change destination…"),()=>{
+                using(var d=new Forms.FolderBrowserDialog{SelectedPath=r.Target})
+                    if(d.ShowDialog(this)==Forms.DialogResult.OK){r.Target=d.SelectedPath;Describe(r);}
+            }));
+            else if(f.Key=="Custom")line.Children.Add(ActionButton(T("Remove folder"),()=>{rows.Remove(r);list.Children.Remove(r.Panel);Total();}));
+            r.Panel.Children.Add(line);r.Panel.Children.Add(r.Info);Describe(r);list.Children.Add(r.Panel);rows.Add(r);
         }
-
-        void RemoveCustom()
+        void Describe(Row r)=>r.Info.Text=r.Target+"    /    "+PersonalFiles.Size(r.Folder.Bytes)+"    /    "+r.Folder.FileCount+" "+T("Files")+(PersonalFiles.IsOneDrive(r.Target)?"    OneDrive":"");
+        IEnumerable<Row> Chosen=>rows.Where(r=>r.Check.IsChecked==true);
+        void Total()=>status.Text=Chosen.Count()+"   /   "+PersonalFiles.Size(Chosen.Sum(r=>r.Folder.Bytes));
+        void Log(string text)=>Dispatcher.BeginInvoke(new Action(()=>{log.AppendText(text+Environment.NewLine);log.ScrollToEnd();}));
+        async void Run(bool accept)
         {
-            foreach (var r in _lv.SelectedItems.Cast<ListViewItem>().Select(i => (Row)i.Tag).Where(r => r.Folder.Key == "Custom").ToList())
-            {
-                _rows.Remove(r);
-                _lv.Items.Remove(r.Lvi);
-            }
-            UpdateTotal();
+            if(job!=null)return;
+            job=new CancellationTokenSource();var ct=job.Token;
+            list.IsEnabled=bar.IsEnabled=false;stop.IsEnabled=true;
+            bool ok=false;
+            try{
+                if(pack==null){
+                    status.Text=T("Measuring folders…");
+                    foreach(var r in (accept?Chosen:rows)){
+                        var size=await Task.Run(()=>PersonalFiles.Measure(r.Target,ct));ct.ThrowIfCancellationRequested();
+                        r.Folder.Bytes=size.Bytes;r.Folder.FileCount=size.Files;Describe(r);
+                    }
+                    Total();
+                    if(accept){
+                        Selected.AddRange(Chosen.Where(r=>!Chosen.Any(other=>r!=other&&r.Target.StartsWith(other.Target.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase))).Select(r=>r.Folder));
+                        ok=true;
+                    }
+                }else await Copy(ct);
+            }catch(OperationCanceledException){status.Text=T("Stopped.");}
+            catch(Exception ex){status.Text=ex.Message;}
+            finally{job.Dispose();job=null;list.IsEnabled=bar.IsEnabled=true;stop.IsEnabled=false;}
+            if(ok)DialogResult=true;
         }
-
-        void Accept()
+        async Task Copy(CancellationToken ct)
         {
-            _cts?.Cancel();
-            // Nested folders would be copied twice – keep only the outer one.
-            var chosen = _rows.Where(r => r.Lvi.Checked).Select(r => r.Folder).ToList();
-            foreach (var f in chosen)
-                if (!chosen.Any(o => o != f && f.SourcePath.StartsWith(o.SourcePath.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)))
-                    Selected.Add(f);
-            DialogResult = DialogResult.OK;
-        }
-
-        // ---------------------------------------------------------------- new PC
-
-        void ChangeTarget()
-        {
-            if (_busy) return;
-            var r = _lv.SelectedItems.Cast<ListViewItem>().Select(i => (Row)i.Tag).FirstOrDefault();
-            if (r == null) return;
-            using (var dlg = new FolderBrowserDialog { Description = F("Where should \"{0}\" go?", r.Folder.DisplayName), SelectedPath = Directory.Exists(r.Target) ? r.Target : "" })
-            {
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                r.Target = dlg.SelectedPath;
-                r.Lvi.SubItems[3].Text = r.Target;
-            }
-        }
-
-        async Task CopyAsync()
-        {
-            if (_busy) return;
-            var rows = _rows.Where(r => r.Lvi.Checked).ToList();
-            if (rows.Count == 0) { Ui.Info(this, T("No folders are ticked.")); return; }
-            long need = rows.Sum(r => r.Folder.Bytes);
-            foreach (var g in rows.GroupBy(r => Path.GetPathRoot(Path.GetFullPath(r.Target)), StringComparer.OrdinalIgnoreCase))
-                if (PersonalFiles.FreeSpace(g.Key) < g.Sum(r => r.Folder.Bytes))
-                    if (!Ui.Ask(this, F("Drive {0} may not have enough free space for these files. Copy anyway?", g.Key))) return;
-
-            var mode = (ExistingFile)_mode.SelectedIndex;
-            await RunCopyAsync(rows, mode, need);
-        }
-
-        async Task<CopyResult> RunCopyAsync(List<Row> rows, ExistingFile mode, long need)
-        {
-            using var busy = Ui.Busy();
-            var total = new CopyResult();
-            Result = total; // filled in as folders finish – also valid if the window is closed mid-copy
-            _busy = true;
-            _cts = new CancellationTokenSource();
-            var ct = _cts.Token;
-            _goBtn.Enabled = false;
-            _stopBtn.Enabled = true;
-            _mode.Enabled = false;
+            if(!Chosen.Any()){status.Text=T("No folders are ticked.");return;}
+            var policy=(ExistingFile)mode.SelectedIndex;
+            if(policy==ExistingFile.Overwrite && !Ui.Ask(this,L("Replace conflicting files?","Замяна на файловете при конфликт?")))return;
+            foreach(var g in Chosen.GroupBy(r=>Path.GetPathRoot(Path.GetFullPath(r.Target)),StringComparer.OrdinalIgnoreCase))
+                if(PersonalFiles.FreeSpace(g.Key)<g.Sum(r=>r.Folder.Bytes)&&!Ui.Ask(this,F("Drive {0} may not have enough free space for these files. Copy anyway?",g.Key)))return;
+            var total=Result=new CopyResult();
             Ui.KeepAwake(true);
-            long doneBefore = 0;
-            try
-            {
-                foreach (var r in rows)
-                {
-                    if (ct.IsCancellationRequested) break;
-                    SetStatus(r, T("Copying…"));
-                    Log(F("{0} -> {1}", r.Folder.DisplayName, r.Target));
-                    long start = doneBefore;
-                    var src = Path.Combine(_filesDir, r.Folder.SubDir);
-                    var res = await Task.Run(() => PersonalFiles.Copy(src, r.Target, mode, F("from {0}", PersonalFiles.SafeName(_pack.SourceComputer)), 0,
-                        (b, file) => Progress(start + b, need, file), l => Log(l), ct, IsDocuments(r.Folder.Key, r.Target) ? PersonalFiles.ScriptFolders : null));
-                    doneBefore += res.Bytes;
-                    total.Copied += res.Copied; total.Skipped += res.Skipped; total.Renamed += res.Renamed; total.Failed += res.Failed; total.Bytes += res.Bytes;
-                    SetStatus(r, F("{0} copied, {1} skipped, {2} failed", res.Copied, res.Skipped, res.Failed));
-                    Log("   " + r.Lvi.SubItems[4].Text);
+            try{
+                foreach(var r in Chosen){
+                    ct.ThrowIfCancellationRequested();
+                    status.Text=T("Copying…")+" "+r.Target;
+                    var f=r.Folder;var src=Path.Combine(source,f.SubDir);
+                    if(!Directory.Exists(src))throw new DirectoryNotFoundException(src);
+                    var last=System.Diagnostics.Stopwatch.StartNew();
+                    var res=await Task.Run(()=>PersonalFiles.Copy(src,r.Target,policy,F("from {0}",PersonalFiles.SafeName(pack.SourceComputer)),PersonalFiles.SizeLimitFor(r.Target),
+                        (b,file)=>{if(last.ElapsedMilliseconds>180){last.Restart();Dispatcher.BeginInvoke(new Action(()=>status.Text=PersonalFiles.Size(b)+"   "+file));}},
+                        Log,ct,IsDocuments(f.Key,r.Target)?PersonalFiles.ScriptFolders:null));
+                    total.Copied+=res.Copied;total.Skipped+=res.Skipped;total.Renamed+=res.Renamed;total.Failed+=res.Failed;total.Bytes+=res.Bytes;
+                    Log(r.Target+"   "+F("{0} copied, {1} skipped, {2} failed",res.Copied,res.Skipped,res.Failed));
                 }
-            }
-            catch (OperationCanceledException) { Log(T("Stopped.")); }
-            catch (Exception ex) { Log(ex.Message); }
-            finally
-            {
-                Ui.KeepAwake(false);
-                _busy = false;
-                if (!IsDisposed)
-                {
-                    _goBtn.Enabled = true;
-                    _stopBtn.Enabled = false;
-                    _mode.Enabled = true;
-                    _status.Text = F("{0} files copied ({1}), {2} skipped, {3} renamed, {4} failed.", total.Copied, PersonalFiles.Size(total.Bytes), total.Skipped, total.Renamed, total.Failed);
-                    Log("=== " + _status.Text + " ===");
-                }
-            }
-            return total;
+                status.Text=F("{0} files copied ({1}), {2} skipped, {3} renamed, {4} failed.",total.Copied,PersonalFiles.Size(total.Bytes),total.Skipped,total.Renamed,total.Failed);
+            }finally{Ui.KeepAwake(false);}
         }
 
-        long _lastProgress;
-        void Progress(long done, long total, string file)
-        {
-            if (IsDisposed) return;
-            var now = Environment.TickCount;
-            if (now - _lastProgress < 100 && done < total) return;   // at most ~10 updates per second
-            _lastProgress = now;
-            try { BeginInvoke(new Action(() =>
-            {
-                if (IsDisposed) return;
-                _bar.Maximum = 1000;
-                _bar.Value = total > 0 ? (int)Math.Min(1000, done * 1000 / total) : 0;
-                _status.Text = F("{0} of {1} – {2}", PersonalFiles.Size(done), PersonalFiles.Size(total), file);
-            })); } catch (InvalidOperationException) { }
-        }
-
-        void SetStatus(Row r, string text) { if (!IsDisposed) r.Lvi.SubItems[4].Text = text; }
-
-        void Log(string line)
-        {
-            if (IsDisposed) return;
-            if (InvokeRequired) { try { BeginInvoke(new Action(() => Log(line))); } catch (InvalidOperationException) { } return; }
-            _log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + line + "\r\n");
-        }
-
-        /// <summary>The Documents folder – whether it came as "Documents" or as a custom folder pointing there.</summary>
         static bool IsDocuments(string key, string target)
         {
             if (key == "Documents") return true;

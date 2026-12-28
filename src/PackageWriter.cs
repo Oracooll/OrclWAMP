@@ -33,26 +33,66 @@ namespace OrclWAMP
         public static void Write(string dir, Manifest m, string exePath, Options opt = null)
         {
             opt = opt ?? new Options();
-            var log = opt.Log;
-            Directory.CreateDirectory(dir);
-
-            // A folder to copy must not lie inside this package folder (it would be deleted below before being copied).
-            var pkgFull = Path.GetFullPath(dir).TrimEnd('\\') + "\\";
-            var nested = opt.Folders?.FirstOrDefault(f => (Path.GetFullPath(f.SourcePath).TrimEnd('\\') + "\\").StartsWith(pkgFull, StringComparison.OrdinalIgnoreCase));
-            if (nested != null) throw new IOException(Lang.F("\"{0}\" is inside the package folder. Choose another folder to copy, or save the package somewhere else.", nested.DisplayName));
-
-            // Until the very end there is no package file, so a cancelled/failed rewrite never looks like a valid package.
-            var manifestFile = Path.Combine(dir, Program.ManifestFileName);
-            if (File.Exists(manifestFile)) File.Delete(manifestFile);
-
-            // Optional parts: always start from clean folders so old captures don't linger.
-            foreach (var sub in new[] { WinSettings.FolderName, AppConfigs.FolderName, PersonalFiles.FolderName })
+            opt.Cancel.ThrowIfCancellationRequested();
+            var target = new DirectoryInfo(Path.GetFullPath(dir));
+            if (target.Parent == null) throw new IOException(Integrity.L("Select a subfolder.", "Изберете подпапка."));
+            string parent = target.Parent.FullName;
+            dir = target.FullName.TrimEnd('\\');
+            foreach (var folder in opt.Folders ?? new List<FolderData>())
             {
-                var p = Path.Combine(dir, sub);
-                if (Directory.Exists(p)) Directory.Delete(p, true);
+                var src = Path.GetFullPath(folder.SourcePath).TrimEnd('\\') + "\\";
+                if (src.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase) || (dir + "\\").StartsWith(src, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(Integrity.L("Choose separate source and destination folders.", "Изберете отделни папки за източник и цел."));
             }
+            bool exists = Directory.Exists(dir);
+            bool replace = false;
+            if (exists)
+            {
+                Integrity.Plain(dir);
+                replace = Directory.EnumerateFileSystemEntries(dir).Any();
+                if (replace)
+                {
+                    string original = Path.Combine(dir, Program.ManifestFileName);
+                    if (!File.Exists(original) || !File.Exists(Path.Combine(dir, ExeName)) ||
+                        !File.Exists(Path.Combine(dir, "Install.cmd")) || Manifest.Load(original).Tool != "OrclWAMP")
+                        throw new IOException(Integrity.L("Destination contains unrelated files. Choose a new folder.", "Целта съдържа други файлове. Изберете нова папка."));
+                    Integrity.Verify(original);
+                }
+            }
+            string staging = Path.Combine(parent, ".orcl-" + Guid.NewGuid().ToString("N"));
+            string previous = dir + "-previous-" + Guid.NewGuid().ToString("N");
+            Directory.CreateDirectory(staging);
+            try
+            {
+                WriteNew(staging, m, exePath, opt);
+                opt.Cancel.ThrowIfCancellationRequested();
+                if (exists && !replace) Directory.Delete(dir, false);
+                Publish(staging, dir, replace ? previous : null);
+                Diagnostics.Record(Desktop.L("Package created","Създаден пакет")+"   "+m.Packages.Count);
+                if (replace) opt.Log?.Invoke(Integrity.L("Previous package retained at ", "Предишният пакет е запазен в ") + previous);
+            }
+            finally
+            {
+                if (Directory.Exists(staging)) try { Directory.Delete(staging, true); } catch { }
+            }
+        }
+
+        // All three directories are siblings. Never overwrite a folder created during publication.
+        internal static void Publish(string staging, string dir, string previous)
+        {
+            if (previous != null) Directory.Move(dir, previous);
+            try { Directory.Move(staging, dir); }
+            catch
+            {
+                if (previous != null && !Directory.Exists(dir)) Directory.Move(previous, dir);
+                throw;
+            }
+        }
+
+        static void WriteNew(string dir, Manifest m, string exePath, Options opt)
+        {
+            var log = opt.Log;
             var secretsFile = Path.Combine(dir, Secrets.FileName);
-            if (File.Exists(secretsFile)) File.Delete(secretsFile);
             bool protect = !string.IsNullOrEmpty(opt.Password);
 
             // Sensitive items (Wi-Fi passwords, SSH keys) only ever travel encrypted: without a password they are left out,
@@ -279,7 +319,12 @@ T("Logs from each run are saved in this folder (OrclWAMP-restore-*.log).") + "\r
 
         public static void WriteCsv(string path, IEnumerable<AppEntry> entries)
         {
-            string C(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
+            string C(string s)
+            {
+                s=s??"";
+                if("=+-@".Contains(s.TrimStart().FirstOrDefault()))s="'"+s;
+                return "\"" + s.Replace("\"","\"\"") + "\"";
+            }
             var sb = new StringBuilder("Name,Id,Version,Source,Category,Selected,Note\r\n");
             foreach (var e in entries)
                 sb.Append(C(e.Name)).Append(',').Append(C(e.Id)).Append(',').Append(C(e.Version)).Append(',').Append(C(e.Source)).Append(',')

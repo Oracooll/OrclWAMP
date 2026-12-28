@@ -98,7 +98,7 @@ namespace OrclWAMP
         {
             var b=ActionButton(name,run);
             b.HorizontalContentAlignment=HorizontalAlignment.Left;
-            b.Background=Paint("193659"); b.Foreground=Brushes.White; b.BorderThickness=new Thickness(0);
+            b.Background=Paint(name==L("Overview","Общ преглед")?"1759BB":"193659"); b.Foreground=Brushes.White; b.BorderThickness=new Thickness(0);
             b.Margin=new Thickness(12,3,12,3);nav.Children.Add(b);
         }
         void Home()
@@ -108,7 +108,8 @@ namespace OrclWAMP
             nav.Children.Add(brand);
             var v=LabelText("v"+Program.VersionText,13,false,"97C3FF");v.Margin=new Thickness(22,0,0,30);nav.Children.Add(v);
             Link(L("Overview","Общ преглед"),Home);
-            if(expert) Link(L("Scanner","Скенер"),()=>Launch("/scan"));
+            Link(L("Scanner","Скенер"),()=>Launch("/scan"));
+            if(expert) Link(L("Classic scanner","Класически скенер"),()=>Launch("/classic"));
             Link(L("Applications","Приложения"),()=>Open(this,new AppsWindow()));
             Link(L("Updates","Обновления"),()=>Launch("/upgrade"));
             Link(L("Protection","Защита"),()=>Open(this,new IntegrityWindow()));
@@ -116,7 +117,7 @@ namespace OrclWAMP
             Link(L("Diagnostics","Диагностика"),()=>Open(this,new Diagnostics()));
             Link(L("Preferences","Предпочитания"),Preferences);
             page.Children.Add(LabelText(L("Overview","Общ преглед"),32,true));
-            page.Children.Add(LabelText(Environment.MachineName+"   /   Windows "+Environment.OSVersion.Version+"   /   "+
+            page.Children.Add(LabelText(Environment.MachineName+"   /   "+WinSettings.OsName()+"   /   "+
                 (Environment.Is64BitOperatingSystem?"64-bit":"32-bit")));
             var cards=new UniformGrid {Columns=2, Margin=new Thickness(0,20,0,16)};
             void Tile(string mark,string title,string hint,Action run)
@@ -152,7 +153,7 @@ namespace OrclWAMP
         {
             if(busy)return;
             busy=true;
-            inventory.Text=Lang.T("Scanning…");
+            inventory.Text=L("Scanning…","Сканиране…");
             try
             {
                 var apps=await Task.Run(()=>Scanner.ScanAsync(null,stop.Token));

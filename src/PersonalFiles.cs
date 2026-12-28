@@ -144,6 +144,8 @@ namespace OrclWAMP
             var res = new CopyResult();
             var srcRoot = new DirectoryInfo(src).FullName.TrimEnd('\\');
             var dstRoot = Path.GetFullPath(dst).TrimEnd('\\') + "\\";
+            if(dstRoot.StartsWith(srcRoot+"\\",StringComparison.OrdinalIgnoreCase))
+                throw new IOException(Lang.IsBg?"Целта е в източника.":"The destination is inside the source.");
             var buffer = new byte[1 << 20];
             foreach (var f in Walk(srcRoot, ct))
             {
@@ -173,7 +175,7 @@ namespace OrclWAMP
                     if (File.Exists(target))
                     {
                         var t = new FileInfo(target);
-                        if (t.Length == f.Length && Math.Abs((t.LastWriteTimeUtc - f.LastWriteTimeUtc).TotalSeconds) < 2) { res.Skipped++; continue; } // identical
+                        if (t.Length == f.Length && Math.Abs((t.LastWriteTimeUtc - f.LastWriteTimeUtc).TotalSeconds) < 2 && SameContent(f.FullName,target,ct)) { res.Skipped++; continue; }
                         if (mode == ExistingFile.Skip) { res.Skipped++; continue; }
                         if (mode == ExistingFile.KeepBoth)
                         {
@@ -182,7 +184,7 @@ namespace OrclWAMP
                         }
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    CopyFile(f, target, buffer, n => { res.Bytes += n; progress?.Invoke(res.Bytes, rel); }, ct);
+                    CopyFile(f, target, buffer, n => { res.Bytes += n; progress?.Invoke(res.Bytes, rel); }, ct, mode==ExistingFile.Overwrite);
                     res.Copied++;
                 }
                 catch (OperationCanceledException) { throw; }
@@ -195,13 +197,19 @@ namespace OrclWAMP
             return res;
         }
 
-        static void CopyFile(FileInfo f, string target, byte[] buffer, Action<long> advance, CancellationToken ct)
+        static bool SameContent(string a,string b,CancellationToken ct)
         {
-            var part = target + ".orclwamp-part";
+            if(string.Equals(a,b,StringComparison.OrdinalIgnoreCase))return true;
+            return Integrity.Hash(a,ct)==Integrity.Hash(b,ct);
+        }
+
+        static void CopyFile(FileInfo f, string target, byte[] buffer, Action<long> advance, CancellationToken ct, bool overwrite)
+        {
+            var part = Path.Combine(Path.GetDirectoryName(target),Guid.NewGuid().ToString("N")+".orclwamp-part");
             try
             {
                 using (var src = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, buffer.Length))
-                using (var dst = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, buffer.Length))
+                using (var dst = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, buffer.Length))
                 {
                     int n;
                     while ((n = src.Read(buffer, 0, buffer.Length)) > 0)
@@ -211,7 +219,9 @@ namespace OrclWAMP
                         advance(n);
                     }
                 }
-                if (File.Exists(target)) File.Delete(target);
+                ct.ThrowIfCancellationRequested();
+                if (overwrite && File.Exists(target)) File.Replace(part,target,null);
+                else
                 File.Move(part, target);
                 var t = new FileInfo(target);
                 t.CreationTimeUtc = f.CreationTimeUtc;

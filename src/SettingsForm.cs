@@ -1,170 +1,131 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using Forms = System.Windows.Forms;
 using static OrclWAMP.Lang;
+using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    /// <summary>
-    /// Windows settings. Old PC: choose which groups go into the package.
-    /// New PC: apply them (with a backup and Undo).
-    /// </summary>
-    internal sealed class SettingsForm : Form
+    internal sealed class SettingsForm : Window, Forms.IWin32Window, IDisposable
     {
         readonly SettingsPack _pack;
         readonly string _dir;
-        readonly ListView _lv = Ui.ListView();
-        readonly TextBox _log = new TextBox();
-        readonly Label _status = Ui.Label("");
-        Button _applyBtn, _undoBtn;
-        bool _busy, _loading = true;
-
         readonly PackageSecrets _secrets;
-
-        /// <summary>New PC: the result of the last Apply (for the migration report).</summary>
+        readonly StackPanel rows = new StackPanel();
+        readonly List<CheckBox> choices = new List<CheckBox>();
+        readonly Dictionary<string,TextBlock> counts = new Dictionary<string,TextBlock>();
+        readonly TextBox _log = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        readonly TextBlock _status = LabelText("");
+        readonly DockPanel split = new DockPanel();
+        Button _applyBtn, _undoBtn;
+        bool _busy;
         public ApplyResult LastResult { get; private set; }
         public List<string> AppliedIds { get; } = new List<string>();
-
-        /// <summary>Old PC: the ticked group ids.</summary>
         public List<string> SelectedIds { get; } = new List<string>();
+        public IntPtr Handle => new WindowInteropHelper(this).Handle;
+        public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
+        {
+            if (owner is Window w) Owner = w;
+            else new WindowInteropHelper(this).Owner = owner.Handle;
+            return base.ShowDialog() == true ? Forms.DialogResult.OK : Forms.DialogResult.Cancel;
+        }
+        public void Dispose() { if (IsVisible) Close(); }
+        internal IEnumerable<string> Checked => choices.Where(c => c.IsChecked == true && c.IsEnabled).Select(c => ((SettingDef)c.Tag).Id);
 
-        /// <summary>Old PC: choose what to take along.</summary>
         public SettingsForm(IEnumerable<string> preselected, bool protectedPackage = false)
         {
-            var pre = new HashSet<string>(preselected);
-            Build(T("Windows settings to take along"), 980, 600);
-            _lv.Columns.Add(T("Setting"));
-            _lv.Columns.Add(T("What's included"));
-            _lv.Columns.Add(T("Found on this PC"));
-            Ui.AutoSizeColumns(_lv, 230, 560, 130);
-            foreach (var d in WinSettings.Catalog)
-            {
-                var it = new ListViewItem(T(d.Name)) { Tag = d, Checked = pre.Contains(d.Id), ToolTipText = T(d.Description) };
-                it.SubItems.Add(T(d.Description));
-                it.SubItems.Add(T("checking…"));
-                if (d.Sensitive) it.ForeColor = Theme.Warn;
-                _lv.Items.Add(it);
-            }
-            _lv.ItemCheck += (s, e) =>
-            {
-                if (_loading) return;
-                var d = (SettingDef)_lv.Items[e.Index].Tag;
-                // Wi-Fi passwords only travel encrypted – like SSH keys.
-                if (d.Sensitive && e.NewValue == CheckState.Checked && !protectedPackage)
-                {
-                    e.NewValue = CheckState.Unchecked;
-                    Ui.Info(this, T("Wi-Fi networks (with their passwords) are only taken along in a password-protected package. Tick \"Protect with password\" in the main window first."));
-                }
-            };
-
-            var bottom = Ui.Flow(DockStyle.Bottom);
-            bottom.FlowDirection = FlowDirection.RightToLeft;
-            var cancel = Ui.Button(T("Cancel"), (s, e) => DialogResult = DialogResult.Cancel);
-            bottom.Controls.Add(cancel);
-            bottom.Controls.Add(Ui.Button(T("Use these settings"), (s, e) =>
-            {
-                SelectedIds.AddRange(_lv.CheckedItems.Cast<ListViewItem>().Select(i => ((SettingDef)i.Tag).Id));
-                DialogResult = DialogResult.OK;
-            }, true));
-            bottom.Controls.Add(Ui.Button(T("None"), (s, e) => SetAll(false)));
-            bottom.Controls.Add(Ui.Button(T("All (except Wi-Fi)"), (s, e) => SetAll(true)));
-            bottom.Controls.Add(_status);
-            CancelButton = cancel;
-            Controls.Add(_lv);
-            Controls.Add(bottom);
-            AddInfo(T("These personal Windows settings are copied into the migration package and can be applied on the new PC (OrclWAMP makes a backup there first, so they can be undone). Only per-user settings from this list are ever written."));
-            Controls.Add(Ui.HeaderBar(T("Windows settings")));
-            Theme.Attach(this, () => { foreach (ListViewItem i in _lv.Items) if (((SettingDef)i.Tag).Sensitive) i.ForeColor = Theme.Warn; });
-            Shown += async (s, e) => { _loading = false; await CountAsync(); };
+            var pre = new HashSet<string>(preselected ?? new string[0]);
+            var bottom = Build(T("Windows settings to take along"),T("These personal Windows settings are copied into the migration package and can be applied on the new PC (OrclWAMP makes a backup there first, so they can be undone). Only per-user settings from this list are ever written."));
+            foreach(var d in WinSettings.Catalog)
+                Add(d,pre.Contains(d.Id),d.Sensitive && !protectedPackage,T("checking…"));
+            bottom.Children.Add(ActionButton(T("Use these settings"),() => { SelectedIds.AddRange(Checked); DialogResult = true; },true));
+            bottom.Children.Add(ActionButton(T("All (except Wi-Fi)"),() => SetAll(true)));
+            bottom.Children.Add(ActionButton(T("None"),() => SetAll(false)));
+            bottom.Children.Add(ActionButton(T("Cancel"),Close));
+            Loaded += (s,e) => Run(CountAsync);
         }
 
-        /// <summary>New PC: apply the settings from the package.</summary>
         public SettingsForm(SettingsPack pack, string dir, PackageSecrets secrets = null)
         {
-            _secrets = secrets;
-            _pack = pack;
-            _dir = dir;
-            Build(T("Apply Windows settings"), 1060, 680);
-            _lv.Columns.Add(T("Setting"));
-            _lv.Columns.Add(T("Items"));
-            _lv.Columns.Add(T("What's included"));
-            _lv.Columns.Add(T("Note"));
-            Ui.AutoSizeColumns(_lv, 230, 60, 470, 230);
-            foreach (var g in pack.Groups)
-            {
-                var d = WinSettings.Find(g.Id);
-                if (d == null) continue;
-                var it = new ListViewItem(T(d.Name)) { Tag = g, Checked = true, ToolTipText = T(d.Description) };
-                it.SubItems.Add(g.Count.ToString());
-                it.SubItems.Add(T(d.Description));
-                it.SubItems.Add(d.ApplyNote.Length > 0 ? T(d.ApplyNote) : d.RestartsExplorer ? T("Restarts File Explorer") : "");
-                _lv.Items.Add(it);
-            }
-
-            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
-            split.Panel1.Controls.Add(_lv);
-            _log.Multiline = true; _log.ReadOnly = true; _log.ScrollBars = ScrollBars.Both; _log.WordWrap = false;
-            _log.Dock = DockStyle.Fill; _log.Font = new Font("Consolas", 9F);
-            split.Panel2.Controls.Add(_log);
-            Controls.Add(split);
-
-            var bottom = Ui.Flow(DockStyle.Bottom);
-            _applyBtn = Ui.Button(T("Apply ticked settings"), async (s, e) => await ApplyAsync(), true);
-            _undoBtn = Ui.Button(T("Undo last apply"), async (s, e) => await UndoAsync());
-            _undoBtn.Enabled = WinSettings.LatestBackup() != null;
-            bottom.Controls.Add(_applyBtn);
-            bottom.Controls.Add(_undoBtn);
-            bottom.Controls.Add(Ui.Button(T("Close"), (s, e) => Close()));
-            bottom.Controls.Add(Ui.LogPaneButton(split));
-            bottom.Controls.Add(_status);
-            Controls.Add(bottom);
-
+            _pack = pack; _dir = dir; _secrets = secrets;
             var text = F("Settings from \"{0}\" – {1}, saved {2}.  This PC: {3}.", pack.SourceComputer, pack.SourceOs, PackageWriter.FormatDate(pack.CreatedUtc), WinSettings.OsName());
             bool srcEleven = pack.SourceBuild >= 22000, dstEleven = WinSettings.OsBuild() >= 22000;
             if (pack.SourceBuild > 0 && srcEleven != dstEleven)
                 text += "\r\n⚠ " + F("The settings come from {0} – a few taskbar/Start options may not exist on this Windows version (they are simply ignored).", srcEleven ? "Windows 11" : "Windows 10");
             text += "\r\n" + T("A backup of your current settings is made before anything is changed – \"Undo last apply\" puts them back.");
-            AddInfo(text);
-            Controls.Add(Ui.HeaderBar(T("Windows settings")));
-            Theme.Attach(this);
-            _loading = false;
-            FormClosing += (s, e) => { if (_busy) e.Cancel = true; };
+            var bottom = Build(T("Apply Windows settings"),text);
+            foreach(var group in pack.Groups)
+            {
+                var d = WinSettings.Find(group.Id);
+                if (d == null || counts.ContainsKey(d.Id)) continue;
+                var note = d.ApplyNote.Length > 0 ? T(d.ApplyNote) : d.RestartsExplorer ? T("Restarts File Explorer") : "";
+                Add(d,true,false,T("Items") + "   " + group.Count + "    " + note);
+            }
+            _applyBtn = ActionButton(T("Apply ticked settings"),() => Run(ApplyAsync),true);
+            _undoBtn = ActionButton(T("Undo last apply"),() => Run(UndoAsync));
+            _undoBtn.IsEnabled = WinSettings.LatestBackup() != null;
+            bottom.Children.Add(_applyBtn); bottom.Children.Add(_undoBtn);
+            bottom.Children.Add(ActionButton(L("Move log","Премести дневника"),() => DockLog(DockPanel.GetDock(_log) == Dock.Bottom)));
+            bottom.Children.Add(ActionButton(T("Close"),Close));
+            Closing += (s,e) => { if (_busy) e.Cancel = true; };
         }
-
-        void Build(string title, int w, int h)
+        void DockLog(bool right)
         {
-            Ui.Init(this, Program.AppName + " " + Program.VersionText + " – " + title, w, h);
-            StartPosition = FormStartPosition.CenterParent;
-            ShowInTaskbar = false;
+            DockPanel.SetDock(_log,right ? Dock.Right : Dock.Bottom);
+            _log.Width = right ? 290 : double.NaN;
+            _log.Height = right ? double.NaN : 135;
         }
-
-        void AddInfo(string text) =>
-            Controls.Add(Ui.InfoLabel(this, text));
-
-        void SetAll(bool on)
+        async void Run(Func<Task> work)
         {
-            _loading = true; // no Wi-Fi question for bulk changes – Wi-Fi is never included by "All"
-            foreach (ListViewItem i in _lv.Items) i.Checked = on && !((SettingDef)i.Tag).Sensitive;
-            _loading = false;
+            try { await work(); }
+            catch(Exception ex) { _status.Text = ex.Message; }
         }
-
+        WrapPanel Build(string title,string hint)
+        {
+            Title = title; Width = 990; Height = 720; MinWidth = 640; MinHeight = 530;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = CanvasColor;
+            var root = new DockPanel { Margin = new Thickness(18) };
+            Content = root;
+            var header = LabelText(title,23,true); DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
+            var info = LabelText(hint); DockPanel.SetDock(info,Dock.Top); root.Children.Add(info);
+            var bottom = new WrapPanel(); DockPanel.SetDock(bottom,Dock.Bottom); root.Children.Add(bottom);
+            DockPanel.SetDock(_status,Dock.Bottom); root.Children.Add(_status);
+            root.Children.Add(split);
+            if (_pack != null) { DockLog(false); split.Children.Add(_log); }
+            split.Children.Add(new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            return bottom;
+        }
+        void Add(SettingDef d,bool selected,bool blocked,string count)
+        {
+            var panel = new StackPanel();
+            var cb = new CheckBox { Content = T(d.Name) + (blocked ? "   ·   " + T("Needs a password-protected package") : ""),
+                Tag = d, IsChecked = selected && !blocked, IsEnabled = !blocked, Foreground = Ink, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6) };
+            choices.Add(cb); panel.Children.Add(cb);
+            panel.Children.Add(LabelText(T(d.Description),14));
+            counts[d.Id] = LabelText(count,13,true,Theme.IsDark ? "8DBAFF" : "1654A0");
+            panel.Children.Add(counts[d.Id]);
+            rows.Children.Add(new Border { Background = Paper, Margin = new Thickness(0,3,7,3), Padding = new Thickness(9), Child = panel });
+        }
+        internal void SetAll(bool on)
+        {
+            foreach(var cb in choices) cb.IsChecked = on && !((SettingDef)cb.Tag).Sensitive;
+        }
         async Task CountAsync()
         {
             _status.Text = T("Reading settings on this PC…");
             var ids = WinSettings.Catalog.Select(d => d.Id).ToList();
-            SettingsPack preview = null;
-            try { preview = await Task.Run(() => WinSettings.Capture(ids, null, null)); } catch { }
-            if (IsDisposed) return;
-            foreach (ListViewItem i in _lv.Items)
+            var preview = await Task.Run(() => WinSettings.Capture(ids, null, null));
+            if (!IsVisible) return;
+            foreach (var d in WinSettings.Catalog)
             {
-                var d = (SettingDef)i.Tag;
                 var g = preview?.Groups.FirstOrDefault(x => x.Id == d.Id);
-                i.SubItems[2].Text = g == null ? T("nothing found") :
+                counts[d.Id].Text = g == null ? T("nothing found") :
                     d.Id == "keyboard" ? F("{0} values + languages", g.Values.Count) :
                     d.Id == "power" ? T("power plan values") :
                     d.Id == "wallpaper" ? (g.Extra.Any() ? T("picture + fit") : F("{0} values", g.Count)) :
@@ -178,25 +139,26 @@ namespace OrclWAMP
         async Task ApplyAsync()
         {
             if (_busy) return;
-            var ids = _lv.CheckedItems.Cast<ListViewItem>().Select(i => ((SettingsGroupData)i.Tag).Id).ToList();
+            var ids = Checked.ToList();
             if (ids.Count == 0) { Ui.Info(this, T("No settings are ticked.")); return; }
             if (ids.Contains("wifi") && WinSettings.WifiNeedsPassword(_pack, _dir))
             {
                 if (_secrets != null && _secrets.UnlockInteractive(this)) WinSettings.SecretsRoot = _secrets.Root;
                 else { ids.Remove("wifi"); Log(T("Wi-Fi networks skipped – the package password was not entered.")); }
             }
+            if (ids.Count == 0) return;
             SetBusy(true, T("Applying settings…"));
             Log("=== " + F("Applying {0} setting group(s) – {1}", ids.Count, DateTime.Now.ToString("yyyy-MM-dd HH:mm")) + " ===");
             ApplyResult r = null;
             try { r = await Task.Run(() => WinSettings.Apply(_pack, _dir, ids, Log)); }
             catch (Exception ex) { Log(F("Failed: {0}", ex.Message)); }
-            finally { SetBusy(false, ""); }
+            finally { WinSettings.SecretsRoot = null; SetBusy(false, ""); }
             if (r == null) return;
             LastResult = r;
             foreach (var id in ids) if (!AppliedIds.Contains(id)) AppliedIds.Add(id);
             Log("=== " + F("{0} applied, {1} skipped.", r.Applied, r.Skipped) + (r.BackupFile != null ? " " + F("Backup: {0}", r.BackupFile) : "") + " ===");
             _status.Text = F("{0} settings applied, {1} skipped.", r.Applied, r.Skipped);
-            _undoBtn.Enabled = r.BackupFile != null;
+            _undoBtn.IsEnabled = r.BackupFile != null;
             await FollowUpAsync(r);
         }
 
@@ -211,10 +173,10 @@ namespace OrclWAMP
             catch (Exception ex) { Log(F("Undo failed: {0}", ex.Message)); }
             finally { SetBusy(false, ""); }
             if (r == null) return;
-            try { File.Move(file, file + ".undone"); } catch { }
-            _undoBtn.Enabled = WinSettings.LatestBackup() != null;
+            if (r.Skipped == 0) try { File.Move(file, file + ".undone"); } catch { }
+            _undoBtn.IsEnabled = WinSettings.LatestBackup() != null;
             Log("=== " + F("Undo: {0} values restored.", r.Applied) + " ===");
-            _status.Text = T("Previous settings restored.");
+            _status.Text = r.Skipped == 0 ? T("Previous settings restored.") : F("{0} settings applied, {1} skipped.",r.Applied,r.Skipped);
             await FollowUpAsync(r);
         }
 
@@ -237,17 +199,17 @@ namespace OrclWAMP
             if (busy && _busyToken == null) _busyToken = Ui.Busy();
             else if (!busy) { _busyToken?.Dispose(); _busyToken = null; }
             _busy = busy;
-            _applyBtn.Enabled = !busy;
-            _undoBtn.Enabled = !busy && WinSettings.LatestBackup() != null;
-            UseWaitCursor = busy;
+            _applyBtn.IsEnabled = !busy;
+            _undoBtn.IsEnabled = !busy && WinSettings.LatestBackup() != null;
+            rows.IsEnabled = !busy;
             _status.Text = status;
         }
 
         void Log(string line)
         {
-            if (IsDisposed) return;
-            if (InvokeRequired) { try { BeginInvoke(new Action(() => Log(line))); } catch (InvalidOperationException) { } return; }
-            _log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + line + "\r\n");
+            if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(new Action(() => Log(line))); return; }
+            _log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + line + Environment.NewLine);
+            _log.ScrollToEnd();
         }
     }
 }

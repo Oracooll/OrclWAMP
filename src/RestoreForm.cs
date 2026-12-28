@@ -244,10 +244,18 @@ namespace OrclWAMP
                 Log(T("Continuing without administrator rights – some installers will show their own UAC prompt."));
             }
 
-            await CheckWingetAsync();
-            if (_elevating || IsDisposed) return;
-            if (_wingetOk) await MarkInstalledAsync();
-            else if (_unattended) await RepairWingetAsync(); // one attempt only; marks installed apps itself on success
+            if (_items.Count > 0)
+            {
+                await CheckWingetAsync();
+                if (_elevating || IsDisposed) return;
+                if (_wingetOk) await MarkInstalledAsync();
+                else if (_unattended) await RepairWingetAsync();
+            }
+            else
+            {
+                _wingetLabel.Text = IsBg ? "Няма приложения за инсталиране с winget." : "No apps to install with winget.";
+                _startBtn.Visible = _retryBtn.Visible = _pause.Visible = _preview.Visible = false;
+            }
             if (_closeWhenStopped) { BeginInvokeSafe(Close); return; }
             _startBtn.Enabled = _wingetOk;
             _preview.Enabled = !_unattended;
@@ -303,7 +311,8 @@ namespace OrclWAMP
             }
             Log(T("Started an administrator copy of OrclWAMP – waiting for it to finish…"));
             _elevating = true;
-            Hide();
+            if (Modal) { Enabled = false; WindowState = FormWindowState.Minimized; }
+            else Hide();
             int code;
             try
             {
@@ -317,7 +326,8 @@ namespace OrclWAMP
             if (code != 0)
             {
                 _elevating = false;
-                Show();
+                if (Modal) { WindowState = FormWindowState.Normal; Enabled = true; }
+                else Show();
                 Activate();
                 Log(code == ExitContinueUnelevated ? T("Continuing without administrator rights.")
                     : F("The administrator copy ended unexpectedly (exit code {0}) – continuing here without administrator rights.", code));
@@ -776,7 +786,7 @@ Write-Output 'Done'
             using (var f = new SettingsForm(_settingsPack, _settingsDir, _secrets))
             {
                 f.ShowDialog(this);
-                if (f.LastResult != null) { _report.Settings = f.LastResult; _report.SettingsGroups = f.AppliedIds; }
+                if (f.LastResult != null) { AppSettings.Set("LastRestore", _manifestPath); _report.Settings = f.LastResult; _report.SettingsGroups = f.AppliedIds; }
             }
         }
 
@@ -786,7 +796,7 @@ Write-Output 'Done'
             using (var f = new AppConfigsForm(_appPack, _appDir, _secrets))
             {
                 f.ShowDialog(this);
-                if (f.Result != null) { _report.AppConfigs = f.Result; _report.AppConfigNames = f.AppliedIds.Select(id => T(AppConfigs.Find(id).Name)).ToList(); }
+                if (f.Result != null) { AppSettings.Set("LastRestore", _manifestPath); _report.AppConfigs = f.Result; _report.AppConfigNames = f.AppliedIds.Select(id => T(AppConfigs.Find(id).Name)).ToList(); }
             }
         }
 
@@ -796,7 +806,7 @@ Write-Output 'Done'
             using (var f = new FilesForm(_filesPack, _filesDir))
             {
                 f.ShowDialog(this);
-                if (f.Result != null) _report.Files = f.Result;
+                if (f.Result != null) { AppSettings.Set("LastRestore", _manifestPath); _report.Files = f.Result; }
             }
         }
 

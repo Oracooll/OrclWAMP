@@ -113,7 +113,7 @@ namespace OrclWAMP
                 }
                 if (!_protectChk.Checked) _password = null;
             };
-            tips.SetToolTip(_protectChk, T("Encrypts Wi-Fi passwords and SSH keys in the package with a password (AES-256)."));
+            tips.SetToolTip(_protectChk, Desktop.L("Protect sensitive entries including app configurations.","Защита на чувствителните записи и конфигурации."));
             _createBtn = Ui.Button(T("Create migration package…"), async (s, e) => await CreatePackageAsync(), true);
             _createBtn.Padding = new Padding(Ui.S(14), Ui.S(8), Ui.S(14), Ui.S(8));
             _createBtn.Anchor = AnchorStyles.Left;
@@ -508,7 +508,7 @@ namespace OrclWAMP
             var dir = string.Equals(Path.GetFileName(root.TrimEnd('\\')), PackageWriter.FolderName, StringComparison.OrdinalIgnoreCase)
                 ? root : Path.Combine(root, PackageWriter.FolderName);
             if (File.Exists(Path.Combine(dir, Program.ManifestFileName)) &&
-                !Ui.Ask(this, F("A migration package already exists in\r\n{0}\r\n\r\nReplace it?", dir)))
+                !Ui.Ask(this, Desktop.L("Keep the previous package in a separate folder and write a new one? Extra space is required.","Да запазя ли стария пакет отделно и да запиша нов? Нужно е допълнително място.")+"\r\n"+dir))
                 return;
 
             var opt = new PackageWriter.Options

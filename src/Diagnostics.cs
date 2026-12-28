@@ -79,6 +79,34 @@ namespace OrclWAMP
             }
             catch{return 1;}
         }
+        internal static bool SuppressHistory;
+        internal static void Record(string action)
+        {
+            try{
+                if(SuppressHistory)return;
+                Directory.CreateDirectory(AppUpdater.LogDir);
+                File.AppendAllText(Path.Combine(AppUpdater.LogDir,"activity.log"),DateTime.Now.ToString("s")+"   "+action+Environment.NewLine);
+            }catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+        void History()
+        {
+            var entries=new List<string>();
+            foreach(string name in new[]{"activity.log","manager.log"}){
+                string path=Path.Combine(AppUpdater.LogDir,name);
+                if(!File.Exists(path))continue;
+                using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){
+                    if(file.Length>256000)file.Seek(-256000,SeekOrigin.End);
+                    using(var reader=new StreamReader(file)){
+                        if(file.Position>0)reader.ReadLine();
+                        while(!reader.EndOfStream)entries.Add(reader.ReadLine());
+                    }
+                }
+            }
+            Open(this,new Window{Title=L("Activity","История"),Width=800,Height=510,
+                Content=new TextBox{Text=entries.Count==0?L("No activity yet.","Все още няма записи."):
+                    string.Join(Environment.NewLine,entries.OrderByDescending(x=>x,StringComparer.Ordinal).Take(300)),
+                    IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap,Padding=new Thickness(14)}});
+        }
         readonly CancellationTokenSource stop=new CancellationTokenSource();
         readonly TextBlock report=LabelText(""),message=LabelText("");
         List<Field> values=Basic();
@@ -114,7 +142,7 @@ namespace OrclWAMP
             });
             Command(L("Local logs","Локални журнали"),()=>{
                 Directory.CreateDirectory(AppUpdater.LogDir);Ui.Open(AppUpdater.LogDir);message.Text="";return Task.CompletedTask;});
-            panel.Children.Add(bar);panel.Children.Add(message);
+            bar.Children.Add(ActionButton(L("Activity","История"),History));panel.Children.Add(bar);panel.Children.Add(message);
             panel.Children.Add(LabelText(L("Reports contain only the fields above. Local logs can contain personal details.",
                 "Отчетите съдържат само горните полета. Локалните журнали може да съдържат лични данни."),14));
             panel.Children.Add(LabelText(L("Moving to a new PC","Преместване на нов компютър"),21,true));

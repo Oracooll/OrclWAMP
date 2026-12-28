@@ -36,11 +36,22 @@ namespace OrclWAMP
         {
             if (Within(a, b) || Within(b, a)) throw new IOException(L("Use separate folders.", "Изберете отделни папки."));
         }
-        static FileStream Lock(string dir)
+        static string CheckedFolder(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !Regex.IsMatch(path, @"\A(?:[A-Za-z]:[\\/]|\\\\[^.\\?][^\\]*\\[^\\]+)"))
+                throw new IOException(L("Use an absolute drive or network path.", "Използвайте пълен локален или мрежов път."));
+            string full = Path.GetFullPath(path);
+            if (!Directory.Exists(full)) throw new DirectoryNotFoundException(full);
+            Plain(full);
+            return full.Length > Path.GetPathRoot(full).Length ? full.TrimEnd('\\') : full;
+        }
+
+        static FileStream Lock(string dir, bool reading = false)
         {
             Plain(dir);
             var file = Path.Combine(dir, "snapshot.lock");
             if (File.Exists(file)) Plain(file);
+            if (reading && File.Exists(file)) return File.OpenRead(file);
             return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         }
 
@@ -61,11 +72,9 @@ namespace OrclWAMP
         internal static string Capture(string source, string destination, int keep)
         {
             if (keep < 1 || keep > 365) throw new ArgumentOutOfRangeException(nameof(keep));
-            source = Path.GetFullPath(source);
-            var dir = Path.Combine(Path.GetFullPath(destination), Folder);
+            source = CheckedFolder(source);
+            var dir = Path.Combine(CheckedFolder(destination), Folder);
             Separate(source, dir);
-            Plain(source);
-            Plain(destination);
             Directory.CreateDirectory(dir);
             using var guard = Lock(dir);
             var versions = List(dir);
@@ -124,6 +133,7 @@ namespace OrclWAMP
                         if (File.Exists(path)) { Plain(path); File.Delete(path); }
                     }
                 }
+                Diagnostics.Record(L("Snapshot saved","Записан архив")+"   "+snapshot.Files.Count);
                 return L("Files: ", "Файлове: ") + snapshot.Files.Count + L("   New objects: ", "   Нови обекти: ") + added + "\n" + target;
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
@@ -134,7 +144,7 @@ namespace OrclWAMP
             var dir = Path.GetDirectoryName(Path.GetFullPath(version));
             var output = Path.Combine(Path.GetFullPath(parent), "OrclWAMP-" + Guid.NewGuid().ToString("N"));
             Separate(output, dir);
-            using var guard = Lock(dir);
+            using var guard = Lock(dir, true);
             var m = Read(version);
             Directory.CreateDirectory(output);
             try
@@ -148,7 +158,7 @@ namespace OrclWAMP
                     if (Hash(path) != f.Digest) throw new InvalidDataException(f.Name);
                     File.SetLastWriteTimeUtc(path, new DateTime(f.Modified, DateTimeKind.Utc));
                 }
-                return output;
+                Diagnostics.Record(L("Snapshot extracted","Извлечен архив"));return output;
             }
             catch
             {
@@ -193,10 +203,9 @@ namespace OrclWAMP
         internal static string Schedule(string source, string destination, int keep, int frequency, int hour)
         {
             if (UpdateSchedule.ExeOnRemovableDrive()) throw new IOException(L("Run OrclWAMP from a local drive.", "Стартирайте OrclWAMP от локален диск."));
-            source = Path.GetFullPath(source);
-            destination = Path.GetFullPath(destination);
-            Plain(source);
-            Plain(destination);
+            if (keep < 1 || keep > 365) throw new ArgumentOutOfRangeException(nameof(keep));
+            source = CheckedFolder(source);
+            destination = CheckedFolder(destination);
             Separate(source, Path.Combine(destination, Folder));
             var xml = TaskXml(frequency, hour);
             var settings = new Dictionary<string, string> { ["SnapshotInput"] = source, ["SnapshotOutput"] = destination,
