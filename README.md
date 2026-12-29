@@ -1,22 +1,24 @@
 <img src="assets/logo.png" width="64" align="left" alt="OrclWAMP logo">
 
-# OrclWAMP 1.6.002
+# OrclWAMP 1.7.000
 
 Move applications, selected settings and personal folders to another Windows PC. Keep applications updated and save incremental folder backups from the same portable executable.
 
-[**Download OrclWAMP.exe**](https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.002/OrclWAMP.exe) · [Website](https://oracooll.github.io/OrclWAMP/) · [Български](https://oracooll.github.io/OrclWAMP/#bg) · [Release history](CHANGELOG.md)
+[**Download OrclWAMP.exe**](https://github.com/Oracooll/OrclWAMP/releases/download/v1.7.000/OrclWAMP.exe) · [Website](https://oracooll.github.io/OrclWAMP/) · [Български](https://oracooll.github.io/OrclWAMP/#bg) · [Release history](CHANGELOG.md)
 
-![Classic WPF scanner in dark mode](docs/Scanner-Dark-en.png)
+![Compact WPF Ribbon and scanner in dark mode](docs/Scanner-Dark-en.png)
 
-[Light theme](docs/Scanner-Light-en.png) · [Bulgarian dark theme](docs/Scanner-Dark-bg.png) · [Five review rounds](docs/ThemeReview.md)
+[Light theme](docs/Scanner-Light-en.png) · [Bulgarian dark theme](docs/Scanner-Dark-bg.png) · [Five review rounds](docs/RibbonReview.md)
 
-**New in 1.6.002** — The secondary windows now share the compact scanner light, dark and system themes. Use F5 to rescan, Ctrl+F to search and Ctrl+S to save a profile. Open the previous dashboard under **Tools → Dashboard** or run /dashboard.
+**New in 1.7.000** — The WPF scanner stays open while you work on a package, check updates or browse backups. Search commands with Alt+Q. Use Ctrl+F1 to collapse the Ribbon, Ctrl+Tab or Ctrl+Shift+Tab to switch tabs and Ctrl+W to close a tool. The scanner stays pinned.
+
+Use F5 in the scanner to rescan, Ctrl+F to filter and Ctrl+S to save a profile. Open the dashboard under **Tools → Dashboard** or run /dashboard. Switching languages updates the Ribbon and scanner immediately. Reopen other tools to refresh their labels.
 
 Windows 10 or 11 with .NET Framework 4.8. No separate OrclWAMP installer. App downloads use winget and generally require internet access. Some installers prompt for administrator rights or require a restart.
 
 ## Moving to another PC
 
-1. **Start on the old PC.** Select apps in the scanner and choose **Create migration package** or open the assistant with Ctrl+N. Scan installed apps, search the winget catalogue or open a JSON profile. Review uncertain matches and manual applications.
+1. **Start on the old PC.** Select apps in the scanner and choose **Home → Create package** or open the assistant with Ctrl+N. Scan installed apps, search the winget catalogue or open a JSON profile. Review uncertain matches and manual applications.
 2. **Choose what travels.** Select Windows preferences, application configurations and personal folders. The wizard also supports settings-only packages. Check the estimated size, destination and log for skipped items.
 3. **Carry the complete folder.** The package includes the executable, manifest, checksum index, selected data, manual app checklist and fallback scripts. Replacing a valid existing package retains the previous folder alongside it. Plan for space for both.
 4. **Open the package on the destination PC.** Launch its OrclWAMP.exe or press Ctrl+O in a separate trusted copy. Review the dry run. Choose apps, personal files or settings. Pause between apps, retry failures or reopen the same manifest to review a pending queue.
@@ -68,7 +70,7 @@ The primary interface uses WPF. The optional classic scanner, advanced restore, 
 
 ~~~text
 OrclWAMP.exe                         WPF scanner or adjacent migration package
-OrclWAMP.exe /dashboard              Open the previous dashboard
+OrclWAMP.exe /dashboard              Open the dashboard tab
 OrclWAMP.exe /wizard                 Open the seven-step migration assistant
 OrclWAMP.exe /scan                   Scan this PC in WPF
 OrclWAMP.exe /classic                Open the compatibility scanner

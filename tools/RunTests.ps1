@@ -1,5 +1,5 @@
-param([ValidateSet("AppsTests","BackupAudit","FileTests")][string]$suite)
-$entry=if($suite -eq "AppsTests"){"OrclWAMP.AppsTests"}else{$suite}
+param([ValidateSet("AppsTests","BackupAudit","FileTests","WorkspaceTests")][string]$suite)
+$entry=if($suite -eq "AppsTests"){"OrclWAMP.AppsTests"}elseif($suite -eq "WorkspaceTests"){"OrclWAMP.ClassicWindow"}else{$suite}
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'

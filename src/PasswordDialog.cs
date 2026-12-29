@@ -44,8 +44,6 @@ namespace OrclWAMP
         {
             var dialog = new ClassicDialog { Title = Program.AppName + "   /   " + T("Password"), Width = 580, Height = confirm ? 470 : 355,
                 MinWidth = 390, MinHeight = 260, Background = CanvasColor, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            if (owner is Window w) dialog.Owner = w;
-            else if (owner != null) new WindowInteropHelper(dialog).Owner = owner.Handle;
             var body = new StackPanel { Margin = new Thickness(10) };
             body.Children.Add(ClassicDialog.Heading(T("Password"))); dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             body.Children.Add(LabelText(prompt));
@@ -71,7 +69,7 @@ namespace OrclWAMP
             cancel.IsCancel = true;
             buttons.Children.Add(ok); buttons.Children.Add(cancel);
             dialog.Loaded += (s,e) => first.Activate();
-            try { return dialog.ShowDialog() == true ? first.Value : null; }
+            try { return dialog.PromptFor(owner) ? first.Value : null; }
             finally { first.ClearBoth(); second.ClearBoth(); }
         }
     }

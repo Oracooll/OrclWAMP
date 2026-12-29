@@ -28,7 +28,7 @@ namespace OrclWAMP
         public ApplyResult LastResult { get; private set; }
         public List<string> AppliedIds { get; } = new List<string>();
         public List<string> SelectedIds { get; } = new List<string>();
-        public IntPtr Handle => new WindowInteropHelper(this).Handle;
+        public IntPtr Handle => HostHandle;
         public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {
             if (owner is Window w) Owner = w;

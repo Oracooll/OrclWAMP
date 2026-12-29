@@ -31,7 +31,7 @@ namespace OrclWAMP
         int step;
         bool pin,admin,restart;
         int minutes=Manifest.DefaultTimeout;
-        public IntPtr Handle=>new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        public IntPtr Handle=>HostHandle;
         public Wizard(IEnumerable<AppEntry> initial,Manifest options,PackageWriter.Options selection):this()
         {
             apps=initial.Select(a=>a.Copy()).ToList();
@@ -83,16 +83,16 @@ namespace OrclWAMP
         {
             if(save){
                 var dlg=new Microsoft.Win32.SaveFileDialog{Filter="OrclWAMP|*.orclwamp.json",FileName="Applications.orclwamp.json"};
-                if(dlg.ShowDialog(this)!=true)return;
+                if(dlg.ShowDialog(HostWindow)!=true)return;
                 if(Path.GetFileName(dlg.FileName).Equals(Program.ManifestFileName,StringComparison.OrdinalIgnoreCase))
                     throw new IOException(L("Choose a profile name.","Избери име за профила."));
                 MainForm.BuildManifest(apps,pin,admin,restart,minutes).Save(dlg.FileName);
                 AppSettings.Set("LastProfile",dlg.FileName);status.Text=dlg.FileName;
             }else{
                 var dlg=new Microsoft.Win32.OpenFileDialog{Filter="OrclWAMP / winget|*.json"};
-                if(dlg.ShowDialog(this)!=true)return;
+                if(dlg.ShowDialog(HostWindow)!=true)return;
                 var m=Manifest.Load(dlg.FileName);
-                if(apps.Count>0 && MessageBox.Show(this,L("Replace this list?","Замяна на текущия списък?"),Title,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                if(apps.Count>0 && Notice.Show(this,L("Replace this list?","Замяна на текущия списък?"),Title,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 apps=m.Packages.Select(p=>new AppEntry{Name=p.Name,Id=p.Id,Source=p.Source,Version=p.Version,
                     Selected=true,ManuallyAdded=true,Category=p.Source.Equals("msstore",StringComparison.OrdinalIgnoreCase)?AppCategory.Store:AppCategory.Winget}).ToList();
                 apps.AddRange(m.ManualApps.Select(p=>new AppEntry{Name=p.Name,Id=p.Id,Publisher=p.Publisher,Homepage=p.Homepage,
@@ -112,10 +112,14 @@ namespace OrclWAMP
             list.AddRange(apps.Where(a=>a.ManuallyAdded&&!list.Any(b=>string.Equals(a.Id,b.Id,StringComparison.OrdinalIgnoreCase))).ToList());
             apps=list;Draw();
         });
-        void Catalogue()
+        async void Catalogue()
+        {
+            try{await SelectApps();}catch(Exception ex){status.Text=ex.Message;}
+        }
+        async Task SelectApps()
         {
             using(var dialog=new SearchForm()){
-                if(dialog.ShowDialog(this)!=System.Windows.Forms.DialogResult.OK)return;
+                if(!await dialog.PickAsync(this))return;
                 foreach(var item in dialog.Result){
                     var found=apps.FirstOrDefault(a=>a.IsInstallable&&string.Equals(item.Id,a.Id,StringComparison.OrdinalIgnoreCase));
                     if(found!=null)found.Selected=true;
@@ -130,7 +134,7 @@ namespace OrclWAMP
             ct.ThrowIfCancellationRequested();
             if(matches.Count==0){status.Text=Lang.T("No winget packages found for the manual apps.");return;}
             using(var dialog=new MatchesForm(matches)){
-                if(dialog.ShowDialog(this)!=System.Windows.Forms.DialogResult.OK)return;
+                if(!await dialog.PickAsync(this))return;
                 foreach(var m in dialog.Result){
                     var found=apps.FirstOrDefault(a=>a.IsInstallable&&string.Equals(m.Row.Id,a.Id,StringComparison.OrdinalIgnoreCase));
                     if(found!=null){found.Selected=true;apps.Remove(m.Entry);continue;}
@@ -164,7 +168,7 @@ namespace OrclWAMP
                     tools.Children.Add(ActionButton(L("Save profile","Запази профил"),()=>Profile(true)));
                     tools.Children.Add(ActionButton(L("Export CSV","Експорт CSV"),()=>{
                         var dlg=new Microsoft.Win32.SaveFileDialog{Filter="CSV|*.csv",FileName="Apps.csv"};
-                        if(dlg.ShowDialog(this)==true)PackageWriter.WriteCsv(dlg.FileName,apps);
+                        if(dlg.ShowDialog(HostWindow)==true)PackageWriter.WriteCsv(dlg.FileName,apps);
                     }));
                 }
                 Add(tools);

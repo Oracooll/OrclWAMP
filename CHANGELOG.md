@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.000
+- Compact WPF Ribbon with bilingual command search, keyboard navigation and a pinned scanner.
+- Open migration, restore, update, backup and diagnostic tools in work tabs. Keep the scanner selection and review a live package list.
+- Return selections to their originating pages. Guard active work and prevent overlapping app changes on the same UI thread.
+- [Five review rounds](docs/RibbonReview.md) and a bilingual site with light and dark screenshots.
+
 ## 1.6.002
 - Share the scanner palette and compact controls across WPF windows, including migration, restore, updates, backups and diagnostics.
 - The bilingual website now switches the entire screenshot gallery between light and dark.

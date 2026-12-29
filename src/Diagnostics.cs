@@ -135,12 +135,12 @@ namespace OrclWAMP
             Command(L("Export report","Запази отчет"),()=>{
                 var dlg=new Microsoft.Win32.SaveFileDialog{FileName="OrclWAMP-report",Filter="ZIP|*.zip|HTML|*.html|CSV|*.csv|JSON|*.json"};
                 message.Text="";
-                if(dlg.ShowDialog(this)==true){Export(dlg.FileName,values);message.Text=dlg.FileName;}
+                if(dlg.ShowDialog(HostWindow)==true){Export(dlg.FileName,values);message.Text=dlg.FileName;}
                 return Task.CompletedTask;});
             Command(L("Check OrclWAMP","Провери OrclWAMP"),async ()=>{
                 var r=await UpdateCheck.CheckAsync(true);
                 message.Text=r==null?L("No newer version found or GitHub unavailable.","Не е открита нова версия или GitHub е недостъпен."):r.Version;
-                if(r!=null && IsVisible && MessageBox.Show(this,r.Version+" · GitHub?",Title,MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+                if(r!=null && IsVisible && Notice.Show(this,r.Version+" · GitHub?",Title,MessageBoxButton.YesNo)==MessageBoxResult.Yes)
                     Ui.Open(Program.RepoUrl+"/releases/latest");
             });
             Command(L("Local logs","Локални журнали"),()=>{

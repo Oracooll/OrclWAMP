@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Markup;
 
 namespace OrclWAMP
@@ -49,6 +48,65 @@ namespace OrclWAMP
             };
             Closed+=(s,e)=>Theme.Changed-=Changed;
         }
+        // Compatibility forms can still display a standalone WPF window. In the
+        // main shell only its content is mounted, with its own local resources.
+        internal ClassicWindow Shell {get; private set;}
+        internal Window HostWindow => (Window)Shell ?? this;
+        internal IntPtr HostHandle => new WindowInteropHelper(HostWindow).Handle;
+        internal bool TracksChanges => this is Wizard || this is ScheduleDialog || this is FilesForm ||
+            this is SettingsForm || this is AppConfigsForm || this is MatchesForm || this is SearchForm;
+        internal bool Accepted {get; private set;}
+        bool ended;
+        public new bool IsVisible => !ended && (Shell!=null || base.IsVisible);
+        public new bool? DialogResult {
+            get=>Shell!=null?Accepted:base.DialogResult;
+            set{
+                if(Shell==null){base.DialogResult=value;return;}
+                Accepted=value==true;
+                Close();
+                if(!ended)Accepted=false;
+            }
+        }
+        internal FrameworkElement Detach(ClassicWindow shell)
+        {
+            Shell=shell;
+            Theme.Changed+=Changed;
+            Closed+=(s,e)=>ended=true;
+            var view=(FrameworkElement)Content;
+            Content=null;
+            // Keep the original close handlers and respect the minimum usable page height.
+            var wrap=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Auto};
+            view.MinWidth=Math.Max(view.MinWidth,MinWidth);
+            view.MinHeight=Math.Max(view.MinHeight,MinHeight);
+            // Give inner lists finite bounds even inside this outer scroll viewer.
+            var host=new Grid();
+            host.Children.Add(view);
+            wrap.Content=host;
+            wrap.ScrollChanged+=(s,e)=>{
+                if(e.OriginalSource!=wrap)return;
+                if(wrap.ViewportWidth>0)host.Width=Math.Max(view.MinWidth,wrap.ViewportWidth);
+                if(wrap.ViewportHeight>0)host.Height=Math.Max(view.MinHeight,wrap.ViewportHeight);
+            };
+            return wrap;
+        }
+        internal void StartTab()=>RaiseEvent(new RoutedEventArgs(LoadedEvent,this));
+        internal static ClassicWindow FindShell(object owner)=>owner as ClassicWindow ?? (owner as ClassicDialog)?.Shell;
+        internal System.Threading.Tasks.Task<bool> PickAsync(Window owner)
+        {
+            var shell=FindShell(owner);
+            if(shell!=null)return shell.Pick(owner,this);
+            Owner=owner;
+            return System.Threading.Tasks.Task.FromResult(ShowDialog()==true);
+        }
+        internal bool PromptFor(object owner)
+        {
+            var shell=FindShell(owner);
+            if(shell!=null)return shell.Prompt(this);
+            if(owner is Window w)Owner=w;
+            else if(owner is System.Windows.Forms.IWin32Window f)new WindowInteropHelper(this).Owner=f.Handle;
+            return ShowDialog()==true;
+        }
         void Changed()
         {
             if(Dispatcher.CheckAccess())ApplyPalette();
@@ -74,22 +132,8 @@ namespace OrclWAMP
 
         internal static FrameworkElement Heading(string title)
         {
-            var bar=new DockPanel{Margin=new Thickness(5,2,5,9)};
-            using(var stream=typeof(Program).Assembly.GetManifestResourceStream("OrclWAMP.logo.png")){
-                if(stream!=null){
-                    var logo=new BitmapImage();
-                    logo.BeginInit();logo.CacheOption=BitmapCacheOption.OnLoad;
-                    logo.StreamSource=stream;logo.EndInit();logo.Freeze();
-                    bar.Children.Add(new Image{Width=36,Height=36,Source=logo,Margin=new Thickness(0,0,9,0)});
-                }
-            }
-            bar.Children.Add(new TextBlock{Text=Program.AppName,Foreground=Colors.Accent,FontWeight=FontWeights.Bold,
-                FontSize=22,VerticalAlignment=VerticalAlignment.Center});
-            bar.Children.Add(new TextBlock{Text=Program.VersionText,Foreground=Colors.Subtle,FontSize=14,
-                VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(9,4,18,0)});
-            bar.Children.Add(new TextBlock{Text=title,Foreground=Colors.Ink,FontSize=16,TextWrapping=TextWrapping.Wrap,
-                FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,3,0,0)});
-            return bar;
+            return new TextBlock{Text=title,Foreground=Colors.Ink,FontSize=15,TextWrapping=TextWrapping.Wrap,
+                FontWeight=FontWeights.SemiBold,Margin=new Thickness(4,2,4,7)};
         }
 
         // Local templates only. Keep the native editing, focus and automation behaviour.
@@ -102,13 +146,13 @@ namespace OrclWAMP
     <Setter Property='BorderBrush' Value='{DynamicResource ButtonEdge}'/>
     <Setter Property='BorderThickness' Value='1'/>
     <Setter Property='HorizontalContentAlignment' Value='Center'/>
-    <Setter Property='Padding' Value='15,7'/>
+    <Setter Property='Padding' Value='11,5'/>
     <Setter Property='Margin' Value='3'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='Button'>
           <Border x:Name='face' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}'
-                  BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='2' Padding='{TemplateBinding Padding}'>
+                  BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='0' Padding='{TemplateBinding Padding}'>
             <ContentPresenter HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center'/>
           </Border>
           <ControlTemplate.Triggers>

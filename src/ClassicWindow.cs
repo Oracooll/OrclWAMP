@@ -9,7 +9,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Input;
 using System.Windows.Data;
 using static OrclWAMP.Lang;
@@ -22,20 +21,18 @@ namespace OrclWAMP
         public IntPtr Handle => new System.Windows.Interop.WindowInteropHelper(this).Handle;
         readonly TextBlock status=new TextBlock(), counts=new TextBlock();
         readonly DataGrid table=new DataGrid {AutoGenerateColumns=false,CanUserAddRows=false,CanUserDeleteRows=false,
-            IsReadOnly=true,HeadersVisibility=DataGridHeadersVisibility.Column,GridLinesVisibility=DataGridGridLinesVisibility.Vertical,
-            RowHeight=19.2,ColumnHeaderHeight=22,SelectionMode=DataGridSelectionMode.Extended};
+            IsReadOnly=true,HeadersVisibility=DataGridHeadersVisibility.Column,GridLinesVisibility=DataGridGridLinesVisibility.Horizontal,
+            RowHeight=26,ColumnHeaderHeight=27,SelectionMode=DataGridSelectionMode.Extended};
         readonly TextBox search=new TextBox{Width=160};
         readonly TextBox timeout=new TextBox{Text="60",Width=50,MaxLength=3};
         readonly ComboBox view=new ComboBox{MinWidth=185,MaxWidth=315};
         readonly CheckBox system=new CheckBox(),pin=new CheckBox(),admin=new CheckBox(),restart=new CheckBox(),
             settings=new CheckBox{IsChecked=true},configs=new CheckBox{IsChecked=true},files=new CheckBox(),protect=new CheckBox();
-        readonly WrapPanel commands=new WrapPanel(),filters=new WrapPanel(),options=new WrapPanel(),
-            extras=new WrapPanel(),actions=new WrapPanel(),brand=new WrapPanel();
-        readonly Menu menu=new Menu();
+        readonly WrapPanel filters=new WrapPanel(),options=new WrapPanel(),
+            extras=new WrapPanel(),actions=new WrapPanel();
         readonly DockPanel root=new DockPanel{LastChildFill=true};
         readonly StackPanel top=new StackPanel(), bottom=new StackPanel();
         readonly Button cancel;
-        Action alignSwitches;
         readonly ScrollViewer viewport=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         Brush text,edge;
         static Brush ColorOf(System.Drawing.Color c)=>new SolidColorBrush(Color.FromArgb(c.A,c.R,c.G,c.B));
@@ -49,16 +46,14 @@ namespace OrclWAMP
             MinWidth=Math.Min(680,SystemParameters.WorkArea.Width);MinHeight=Math.Min(430,SystemParameters.WorkArea.Height);
             if(int.TryParse(AppSettings.Get("ClassicWidth"),out int w))Width=Math.Max(MinWidth,Math.Min(w,SystemParameters.WorkArea.Width));
             if(int.TryParse(AppSettings.Get("ClassicHeight"),out int h))Height=Math.Max(MinHeight,Math.Min(h,SystemParameters.WorkArea.Height));
-            brand.SizeChanged+=(s,e)=>alignSwitches?.Invoke();
-            Content=viewport;viewport.Content=root;root.Margin=new Thickness(7,0,7,0);
+            text=ColorOf(Theme.Text);edge=ColorOf(Theme.Border);BuildShell();
             DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
             DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);
             root.Children.Add(table);table.MinHeight=145;
             viewport.SizeChanged+=Resize;
             void Resize(object s,SizeChangedEventArgs e)=>root.Height=Math.Max(viewport.ActualHeight,top.ActualHeight+bottom.ActualHeight+150);
             top.SizeChanged+=Resize;bottom.SizeChanged+=Resize;
-            top.Children.Add(menu);top.Children.Add(brand);top.Children.Add(commands);top.Children.Add(filters);
-            bottom.Children.Add(options);bottom.Children.Add(extras);bottom.Children.Add(actions);
+            top.Children.Add(filters);
             var line=new DockPanel{Margin=new Thickness(0,4,0,0)};
             cancel=ActionButton("",()=>job?.Cancel());cancel.Visibility=Visibility.Collapsed;cancel.Padding=new Thickness(7,2,7,2);
             DockPanel.SetDock(cancel,Dock.Left);line.Children.Add(cancel);
@@ -67,6 +62,7 @@ namespace OrclWAMP
                 t.VerticalAlignment=VerticalAlignment.Center;t.TextTrimming=TextTrimming.CharacterEllipsis;
                 t.Margin=new Thickness(4,2,4,2);t.SetBinding(ToolTipProperty,new Binding("Text"){Source=t});
             }
+            line.SizeChanged+=(s,e)=>counts.MaxWidth=Math.Max(120,line.ActualWidth*0.56);
             bottom.Children.Add(line);
             PaintWindow();
             search.TextChanged+=(s,e)=>Refresh();
@@ -78,7 +74,7 @@ namespace OrclWAMP
             table.MouseDoubleClick+=(s,e)=>{if(e.OriginalSource is TextBlock label && label.DataContext is Row r)r.Selected=!r.Selected;};
             KeyDown+=Shortcut;
             Loaded+=(s,e)=>{Theme.Changed+=ThemeChanged;Theme.ApplyTitleBar(Handle);if(autoScan)Scan();};
-            Closing+=(s,e)=>{if(job!=null){closeRequested=true;job.Cancel();e.Cancel=true;}};
+            Closing+=ClosingShell;
             Closed+=(s,e)=>{
                 Theme.Changed-=ThemeChanged;
                 if(shown) SaveLayout();
@@ -93,18 +89,18 @@ namespace OrclWAMP
                 ["ClassicGrid"]=string.Join(",",table.Columns.Take(4).Select(c=>(int)c.ActualWidth))});
         }
         void ThemeChanged()=>Dispatcher.BeginInvoke(new Action(()=>{if(IsLoaded){Theme.ApplyTitleBar(Handle);PaintWindow();}}));
-        void Safe(Action a){try{a();}catch(Exception ex){MessageBox.Show(this,ex.Message,Title);}}
+        void Safe(Action a){try{a();}catch(Exception ex){Notice.Show(this,ex.Message,Title);}}
         void Shortcut(object s,KeyEventArgs e)
         {
-            if(job!=null||e.IsRepeat)return;
-            if(e.Key==Key.F5){Scan();e.Handled=true;return;}
+            if(prompt!=null||e.IsRepeat)return;
+            if(e.Key==Key.F5 && activeTab==scanner){ScannerAction(Scan);e.Handled=true;return;}
             if(Keyboard.Modifiers!=ModifierKeys.Control)return;
             switch(e.Key){
-                case Key.F:search.Focus();search.SelectAll();break;
+                case Key.F:ScannerAction(()=>{search.Focus();search.SelectAll();});break;
                 case Key.N:Safe(Assistant);break;
-                case Key.O:Restore();break;
+                case Key.O:Safe(Restore);break;
                 case Key.U:Safe(Updates);break;
-                case Key.S:Safe(SaveProfile);break;
+                case Key.S:Safe(()=>ScannerAction(SaveProfile));break;
                 default:return;
             }
             e.Handled=true;
@@ -116,73 +112,45 @@ namespace OrclWAMP
         {
             var b=ActionButton(name,action,false,2);
             b.FontSize=12;b.FontWeight=bold?FontWeights.Bold:FontWeights.Normal;
-            b.Margin=new Thickness(3);b.Padding=new Thickness(15,7,15,7);
+            b.Margin=new Thickness(3);b.Padding=new Thickness(10,4,10,4);
             b.Foreground=text;b.Background=on?ColorOf(Theme.ToggleOn):Paint(Theme.IsDark?"373737":"F8F8F8");b.BorderBrush=edge;
             return b;
         }
         void PaintWindow()
         {
             text=ColorOf(Theme.Text);edge=Paint(Theme.IsDark?"494949":"C5C5C5");
-            Background=root.Background=ColorOf(Theme.Back);Foreground=status.Foreground=counts.Foreground=text;
+            Background=Paint(Theme.IsDark?"1E2024":"F3F4F6");root.Background=ColorOf(Theme.Surface);Foreground=status.Foreground=counts.Foreground=text;
             SetStyles();cancel.Content=cancel.ToolTip=T("Cancel");
+            cancel.Background=ColorOf(Theme.ButtonBack);cancel.Foreground=text;cancel.BorderBrush=edge;
             if(restart.Parent is Panel oldTiming)oldTiming.Children.Clear();
             if(timeout.Parent is Panel oldLimit)oldLimit.Children.Clear();
             foreach(var check in new[]{settings,configs,files})if(check.Parent is Panel group)group.Children.Clear();
-            foreach(var panel in new[]{brand,commands,filters,options,extras,actions})panel.Children.Clear();
-            menu.Items.Clear(); menu.Background=Background;
-            BuildMenus();
-            var logo=new BitmapImage();
-            using(var stream=typeof(Program).Assembly.GetManifestResourceStream("OrclWAMP.logo.png")){
-                if(stream!=null){logo.BeginInit();logo.CacheOption=BitmapCacheOption.OnLoad;logo.StreamSource=stream;logo.EndInit();
-                    brand.Children.Add(new Image{Width=39,Height=39,Source=logo,Margin=new Thickness(8,0,5,0)});}
-            }
-            brand.Margin=new Thickness(0,5,0,4);
-            var title=Label("OrclWAMP",true,24);title.Foreground=ColorOf(Theme.Accent);brand.Children.Add(title);
-            var version=Label(Program.VersionText,false,16);version.Foreground=ColorOf(Theme.Muted);brand.Children.Add(version);
-            var subtitle=Label(L("Winget App Migration Program","Програма за миграция на приложения с winget"),false,16);
-            subtitle.FontWeight=FontWeights.SemiBold;brand.Children.Add(subtitle);
-            var switches=new WrapPanel{Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
-            void Toggle(string name,Action act,bool active,int gap=0){
-                var b=Command(name,act,false,active);b.Margin=new Thickness(gap,2,0,2);b.Padding=new Thickness(12,5,12,5);switches.Children.Add(b);}
-            Toggle("EN",()=>SelectLanguage("en"),!IsBg);Toggle("BG",()=>SelectLanguage("bg"),IsBg);
-            Toggle(L("☼  Light","☼  Светла"),()=>Theme.Mode=ThemeMode.Light,Theme.Mode==ThemeMode.Light,14);
-            Toggle(L("☾  Dark","☾  Тъмна"),()=>Theme.Mode=ThemeMode.Dark,Theme.Mode==ThemeMode.Dark);
-            Toggle(L("◐  System","◐  Системна"),()=>Theme.Mode=ThemeMode.System,Theme.Mode==ThemeMode.System);
-            brand.Children.Add(switches);
-            void Align(){
-                var free=brand.ActualWidth-brand.Children.Cast<FrameworkElement>().Where(c=>c!=switches).Sum(c=>c.DesiredSize.Width);
-                switches.Margin=new Thickness(Math.Max(10,Math.Floor(free-switches.ActualWidth-2)),0,0,0);
-            }
-            alignSwitches=Align;
-            switches.SizeChanged+=(s,e)=>Align();
-            switches.Loaded+=(s,e)=>Align();
-            commands.Children.Add(Command(T("Scan this PC"),Scan,true));
-            commands.Children.Add(Command(T("Add apps from winget…"),Catalogue));
-            commands.Children.Add(Command(T("Find winget packages for manual apps…"),Match));
-            commands.Children.Add(Command(T("Manual apps && downloads…").Replace("&&","&"),Manual));
-            commands.Children.Add(Command(T("App updates…"),Updates));
-            commands.Children.Add(Command(L("Application manager","Управление на приложения"),()=>Open(this,new AppsWindow())));
-            commands.Children.Add(Command(L("Backups…","Архиви…"),()=>Open(this,new BackupWindow())));
-            commands.Children.Add(Command(L("Diagnostics…","Диагностика…"),()=>Open(this,new Diagnostics())));
+            foreach(var panel in new[]{filters,options,extras,actions})panel.Children.Clear();
+            BuildRibbon();PaintTabs();
+            if(package!=null)package.Body.Resources=root.Resources;
             foreach(var box in new[]{search,timeout}){
                 box.VerticalAlignment=VerticalAlignment.Center;box.Margin=new Thickness(5,3,5,3);box.Padding=new Thickness(3);
-                box.Foreground=text;box.Background=ColorOf(Theme.Surface);box.BorderBrush=ColorOf(Theme.Muted);
+                box.Foreground=box.CaretBrush=text;box.Background=ColorOf(Theme.Surface);box.BorderBrush=ColorOf(Theme.Muted);
             }
-            filters.Margin=new Thickness(0,4,0,3);
-            filters.Children.Add(Label(T("Search:")));filters.Children.Add(search);
-            filters.Children.Add(Label(T("Show:")));
+            filters.Margin=new Thickness(4,1,0,1);
+            filters.Children.Add(Label(L("Applications","Приложения"),true,14));
             int selected=Math.Max(0,view.SelectedIndex);
             view.ItemsSource=new[]{T("Apps winget can install"),T("Apps to install manually"),T("All apps")};
             view.SelectedIndex=selected;view.VerticalAlignment=VerticalAlignment.Center;
-            view.Padding=new Thickness(5,3,5,3);filters.Children.Add(view);
+            view.Padding=new Thickness(5,3,5,3);
+            void Field(string title,Control input){
+                if(input.Parent is Panel old)old.Children.Remove(input);
+                var group=new StackPanel{Orientation=Orientation.Horizontal};
+                group.Children.Add(Label(T(title)));group.Children.Add(input);filters.Children.Add(group);
+                System.Windows.Automation.AutomationProperties.SetName(input,T(title));
+            }
+            Field("Show:",view);
             void Check(Panel panel,CheckBox c,string name){
                 c.Content=T(name);c.Foreground=text;c.VerticalAlignment=VerticalAlignment.Center;
                 c.Margin=new Thickness(8,6,6,6);panel.Children.Add(c);
             }
             Check(filters,system,"Show system items");
-            filters.Children.Add(Command(T("All"),()=>Mark(true)));
-            filters.Children.Add(Command(T("None"),()=>Mark(false)));
-            filters.Children.Add(Command(T("Invert"),()=>Mark(null)));
+            Field("Search:",search);
             options.Margin=new Thickness(0,4,0,0);
             options.Children.Add(Label(T("Migration package:"),true));
             Check(options,pin,"Install the exact same versions");
@@ -209,45 +177,19 @@ namespace OrclWAMP
             Pair(files,"Personal files",ChooseFiles);
             Check(extras,protect,"Protect with password");
             protect.ToolTip=L("Sensitive entries only. Use Protection for the whole package.","Само за чувствителни записи. За целия пакет използвайте Защита.");
-            actions.Margin=new Thickness(18,0,0,0);
-            actions.Children.Add(Command(T("Create migration package…"),Create,true));
-            actions.Children.Add(Command(L("Restore package…","Възстановяване от пакет…"),Restore));
+            actions.Margin=new Thickness(2,8,0,0);
+            actions.Children.Add(Command(T("Create migration package…"),WritePackage,true));
+            actions.Children.Add(Command(L("Edit app selection","Промени избора на приложения"),GoScanner));
             actions.Children.Add(Command(L("Migration assistant…","Помощник за миграция…"),Assistant));
-            foreach(Button b in actions.Children)b.Padding=new Thickness(18,12,18,12);
-            GridStyle();Refresh();
+            foreach(Button b in actions.Children)b.Padding=new Thickness(14,6,14,6);
+            GridStyle();StylePreview();Refresh();
         }
         void SelectLanguage(string code)
         {
-            if(job!=null||code==Lang.Code)return;
+            if(code==Lang.Code)return;
             if(!AppSettings.Set("Language",code))throw new IOException(L("Cannot save language","Грешка при запис на езика"));
-            Lang.Code=code;status.Text="";PaintWindow();
+            Lang.Code=code;PaintWindow();
+            if(job==null)status.Text=tabs.Any(t=>t.Dialog!=null)?L("Reopen existing tools to apply language changes.","Отворете наново активните инструменти за смяна на езика."):"";
         }
-        void BuildMenus()
-        {
-            MenuItem Group(string name){
-                var group=new MenuItem{Header=name,Foreground=text};menu.Items.Add(group);return group;
-            }
-            void Item(MenuItem parent,string label,Action run){
-                var entry=new MenuItem{Header=label,Foreground=SystemColors.MenuTextBrush};
-                entry.Click+=(s,e)=>Safe(run);parent.Items.Add(entry);
-            }
-            var file=Group(L("_File","_Файл"));
-            Item(file,L("Open profile…","Отвори профил…"),LoadProfile);
-            Item(file,L("Save profile…","Запази профил…"),SaveProfile);
-            Item(file,L("Export CSV…","Експорт в CSV…"),Export);
-            Item(file,L("Restore package…","Възстановяване от пакет…"),Restore);
-            Item(file,L("Exit","Изход"),Close);
-            var tools=Group(L("_Tools","_Инструменти"));
-            Item(tools,L("Dashboard","Общ преглед"),()=>Open(this,new Dashboard()));
-            Item(tools,L("Package protection","Защита на пакета"),()=>Open(this,new IntegrityWindow()));
-            Item(tools,L("Backups","Архиви"),()=>Open(this,new BackupWindow()));
-            Item(tools,L("Classic scanner (1.4)","Класически скенер (1.4)"),()=>Launch("/classic"));
-            var help=Group(L("_Help","_Помощ"));
-            Item(help,L("Diagnostics and help","Диагностика и помощ"),()=>Open(this,new Diagnostics()));
-            Item(help,L("Project website","Сайт на проекта"),()=>Ui.Open("https://oracooll.github.io/OrclWAMP/"+(IsBg?"#bg":"#en")));
-        }
-        void Assistant()=>Open(this,new Wizard(apps,Build(),Selection()));
-        void Restore()=>Launch("/restore");
-        void Updates()=>Open(this,new UpgradeWindow());
     }
 }

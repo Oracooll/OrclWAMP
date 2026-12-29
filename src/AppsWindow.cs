@@ -171,8 +171,8 @@ namespace OrclWAMP
             DockPanel.SetDock(header,Dock.Top); panel.Children.Add(header);
             panel.Children.Add(new TextBox { IsReadOnly = true, Text = text, Padding = new Thickness(8), FontFamily = new FontFamily("Consolas"),
                 FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            new ClassicDialog { Owner = this, Title = heading, Width = 760, Height = 520, Content = panel,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog();
+            Desktop.Open(this,new ClassicDialog { Title = heading, Width = 760, Height = 520, Content = panel,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner });
         }
         async Task Details()
         {
@@ -204,10 +204,11 @@ namespace OrclWAMP
         {
             var items = Selected();
             var commands = items.Select(i => Command(action,i)).ToArray();
-            var label = (action == ActionKind.Remove ? remove : action == ActionKind.Reinstall ? reinstall : action == ActionKind.Update ? upgrade : install).Content.ToString();
+            var command = (action == ActionKind.Remove ? remove : action == ActionKind.Reinstall ? reinstall : action == ActionKind.Update ? upgrade : install);
+            var label = (command.Content as TextBlock)?.Text ?? command.Content.ToString();
             var warning = action == ActionKind.Remove ? L("Application data may be removed.","Възможно е да бъдат изтрити данни.") :
                 L("Proceed and accept the package agreements?","Продължавате ли с приемане на условията на пакетите?");
-            var review = new ClassicDialog { Owner = this, Title = label, Width = 640, Height = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var review = new ClassicDialog { Title = label, Width = 640, Height = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var box = new DockPanel { Margin = new Thickness(10) };
             var heading = Heading(label); DockPanel.SetDock(heading,Dock.Top); box.Children.Add(heading);
             var title = new TextBlock { Text = label + "  (" + items.Length + ")\n" + warning, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,10) };
@@ -216,10 +217,10 @@ namespace OrclWAMP
             DockPanel.SetDock(buttons,Dock.Bottom); box.Children.Add(buttons);
             var ok = new Button { Content = label, Padding = new Thickness(14,7,14,7) };
             ok.Click += (s,e) => review.DialogResult = true;
-            buttons.Children.Add(ok); buttons.Children.Add(new Button { IsCancel = true, Content = Lang.T("Cancel"), Padding = ok.Padding, Margin = new Thickness(8,0,0,0) });
+            buttons.Children.Add(ok); buttons.Children.Add(Desktop.ActionButton(Lang.T("Cancel"),review.Close));
             box.Children.Add(new ListBox { ItemsSource = items.Select(i => i.Id + "    " + i.Version).ToArray() });
             review.Content = box;
-            if (review.ShowDialog() != true) return;
+            if (!await review.PickAsync(this)) return;
             var gate = AppUpdater.TryLock();
             if (gate == null) throw new InvalidOperationException(L("An update is in progress.","Извършва се обновяване."));
             mutating = true;

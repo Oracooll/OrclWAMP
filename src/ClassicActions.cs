@@ -42,7 +42,7 @@ namespace OrclWAMP
         void GridStyle()
         {
             table.Background=table.RowBackground=ColorOf(Theme.Surface);table.Foreground=text;
-            table.BorderBrush=ColorOf(Theme.Muted);table.VerticalGridLinesBrush=edge;
+            table.BorderBrush=ColorOf(Theme.Muted);table.HorizontalGridLinesBrush=Paint(Theme.IsDark?"3A3F47":"D4D8DF");table.BorderThickness=new Thickness(0);
             var header=new Style(typeof(DataGridColumnHeader));
             header.Setters.Add(new Setter(Control.BackgroundProperty,ColorOf(Theme.HeaderBack)));
             header.Setters.Add(new Setter(Control.ForegroundProperty,text));
@@ -80,7 +80,7 @@ namespace OrclWAMP
                 double width=i==4?1:widths.Length>i&&widths[i]>40?widths[i]:
                     i<saved.Length&&int.TryParse(saved[i],out int n)&&n>=48&&n<=1300?n:defaults[i];
                 table.Columns.Add(new DataGridTemplateColumn{Header=T(names[i]),SortMemberPath=fields[i],CanUserSort=true,
-                    CellTemplate=new DataTemplate{VisualTree=panel},MinWidth=i==4?180:48,
+                    CellTemplate=new DataTemplate{VisualTree=panel},MinWidth=i==4?130:i==3?82:i==2?80:60,
                     Width=new DataGridLength(width,i==4?DataGridLengthUnitType.Star:DataGridLengthUnitType.Pixel)});
             }
         }
@@ -110,9 +110,12 @@ namespace OrclWAMP
         }
         void Counts()
         {
-            counts.Text=L("Selected ","Избрани ")+apps.Count(a=>a.IsInstallable&&a.Selected)+
+            var selection=L("Selected ","Избрани ")+apps.Count(a=>a.IsInstallable&&a.Selected)+
                 L(" of "," от ")+apps.Count(a=>a.IsInstallable)+" winget   ·   "+apps.Count(a=>!a.IsInstallable&&a.Selected)+
-                L(" manual"," в ръчния списък")+"   ·   "+table.Items.Count+L(" shown"," показани");
+                L(" manual"," в ръчния списък");
+            counts.Text=selection+"   ·   "+table.Items.Count+L(" shown"," показани");
+            summary.Text=L("New package    ·    ","Нов пакет    ·    ")+selection;
+            PreviewApps();
         }
         void Mark(bool? value)
         {
@@ -127,7 +130,7 @@ namespace OrclWAMP
         }
         async void Run(Func<CancellationToken,Task> work)
         {
-            if(job!=null)return;
+            if(job!=null||scanner.Child!=null||package?.Child!=null){SelectTab(scanner.Child??package?.Child??scanner);return;}
             job=new CancellationTokenSource();
             void Busy(bool busy){
                 top.IsEnabled=table.IsEnabled=options.IsEnabled=extras.IsEnabled=actions.IsEnabled=!busy;
@@ -136,8 +139,8 @@ namespace OrclWAMP
             Busy(true);status.Text=L("Working…","Обработка…");
             try{await work(job.Token);}
             catch(OperationCanceledException){status.Text=L("Cancelled.","Отказано.");}
-            catch(Exception e){status.Text=e.Message;if(IsVisible&&!closeRequested)MessageBox.Show(this,e.Message,Title);}
-            finally{Busy(false);job.Dispose();job=null;if(closeRequested)Close();}
+            catch(Exception e){status.Text=e.Message;if(IsVisible&&!closeRequested)Notice.Show(this,e.Message,Title);}
+            finally{Busy(false);job.Dispose();job=null;if(closeRequested){closeRequested=false;Close();}}
         }
         void Scan()=>Run(async ct=>{
             Winget.Reset();
@@ -157,13 +160,18 @@ namespace OrclWAMP
             }
             Display(list);
         });
-        void Catalogue()
+        async void HandleChoice(Func<Task> choose)
+        {
+            try{await choose();}
+            catch(Exception ex){if(IsVisible)Notice.Show(this,ex.Message,Title);}
+        }
+        void Catalogue()=>HandleChoice(async ()=>
         {
             using var dialog=new SearchForm();
-            if(dialog.ShowDialog(this)!=Forms.DialogResult.OK)return;
+            if(!await dialog.PickAsync(this))return;
             foreach(var item in dialog.Result)AddApp(item);
             search.Clear();view.SelectedIndex=0;Refresh();
-        }
+        });
         void AddApp(AppEntry item)
         {
             var found=apps.FirstOrDefault(a=>a.IsInstallable&&string.Equals(item.Id,a.Id,StringComparison.OrdinalIgnoreCase));
@@ -178,7 +186,8 @@ namespace OrclWAMP
             if(matches.Count==0){status.Text=T("No winget packages found for the manual apps.");return;}
             using var dialog=new MatchesForm(matches);
             status.Text=T("No matches used.");
-            if(dialog.ShowDialog(this)!=Forms.DialogResult.OK)return;
+            if(!await dialog.PickAsync(this))return;
+            ct.ThrowIfCancellationRequested();
             foreach(var m in dialog.Result){
                 if(!apps.Remove(m.Entry))continue;
                 string src=string.IsNullOrEmpty(m.Row.Source)?"winget":m.Row.Source;
@@ -187,15 +196,15 @@ namespace OrclWAMP
             }
             Refresh();status.Text=F("{0} app(s) will now be installed with winget.",dialog.Result.Count);
         });
-        void Manual()
+        void Manual()=>HandleChoice(async ()=>
         {
             var map=apps.Where(a=>a.Category==AppCategory.NotAvailable).ToDictionary(a=>a.ToManual());
             if(map.Count==0){status.Text=T("There are no manual-install apps in the list. Scan the PC first.");return;}
             using var dialog=new ManualAppsForm(map.Keys.ToList(),()=>{
                 foreach(var kv in map)kv.Value.DownloadUrl=kv.Key.DownloadUrl;
             },()=>MainForm.OpenChecklist(map.Keys.ToList()));
-            dialog.ShowDialog(this);
-        }
+            await dialog.PickAsync(this);
+        });
         Manifest Build()
         {
             if(!int.TryParse(timeout.Text,out int minutes)||minutes<5||minutes>240)
@@ -217,7 +226,7 @@ namespace OrclWAMP
             var dlg=new Microsoft.Win32.OpenFileDialog{Filter="OrclWAMP / winget|*.json"};
             if(dlg.ShowDialog(this)!=true)return;
             var m=Manifest.Load(dlg.FileName);
-            if(apps.Count>0 && MessageBox.Show(this,L("Replace this list?","Замяна на текущия списък?"),Title,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            if(apps.Count>0 && Notice.Show(this,L("Replace this list?","Замяна на текущия списък?"),Title,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
             ApplyProfile(m);AppSettings.Set("LastProfile",dlg.FileName);status.Text=dlg.FileName;
         }
         void ApplyProfile(Manifest m)
@@ -235,22 +244,22 @@ namespace OrclWAMP
             var dlg=new Microsoft.Win32.SaveFileDialog{Filter="CSV|*.csv",FileName="Apps.csv"};
             if(dlg.ShowDialog(this)==true){PackageWriter.WriteCsv(dlg.FileName,apps);status.Text=dlg.FileName;}
         }
-        void ChooseSettings()
+        void ChooseSettings()=>HandleChoice(async ()=>
         {
             using var d=new SettingsForm(settingsIds,password!=null);
-            if(d.ShowDialog(this)==Forms.DialogResult.OK){settingsIds=d.SelectedIds;settings.IsChecked=settingsIds.Count>0;}
-        }
-        void ChooseConfigs()
+            if(await d.PickAsync(this)){settingsIds=d.SelectedIds;settings.IsChecked=settingsIds.Count>0;}
+        });
+        void ChooseConfigs()=>HandleChoice(async ()=>
         {
             using var d=new AppConfigsForm(configIds,password!=null);
-            if(d.ShowDialog(this)==Forms.DialogResult.OK){configIds=d.SelectedIds;configs.IsChecked=configIds.Count>0;}
-        }
-        void ChooseFiles()
+            if(await d.PickAsync(this)){configIds=d.SelectedIds;configs.IsChecked=configIds.Count>0;}
+        });
+        void ChooseFiles()=>HandleChoice(async ()=>
         {
             using var d=new FilesForm(folders.Count==0?null:folders);
-            if(d.ShowDialog(this)==Forms.DialogResult.OK)folders=d.Selected;
+            if(await d.PickAsync(this))folders=d.Selected;
             files.IsChecked=folders.Count>0;
-        }
+        });
         void Protection()
         {
             password=null;
@@ -270,9 +279,10 @@ namespace OrclWAMP
                 SettingsIds=settings.IsChecked==true?settingsIds:null,
                 AppConfigIds=configs.IsChecked==true?configIds??AppConfigs.Detect().Where(d=>!d.Sensitive).Select(d=>d.Id).ToList():null,
                 Folders=files.IsChecked==true?folders:null,Password=password};
-        void Create()
+        void WritePackage()
         {
             var m=Build();
+            if(scanner.Child!=null||job!=null){SelectTab(scanner);return;}
             var opt=Selection();
             if(m.Packages.Count+m.ManualApps.Count+(opt.SettingsIds?.Count??0)+(opt.AppConfigIds?.Count??0)+(opt.Folders?.Count??0)==0)
                 throw new IOException(T("Nothing is selected."));
@@ -282,11 +292,12 @@ namespace OrclWAMP
             if(Directory.Exists(dir))throw new IOException(dir);
             if((opt.Folders?.Sum(f=>f.Bytes)??0)+52428800>PersonalFiles.FreeSpace(dlg.SelectedPath))
                 throw new IOException(L("Insufficient free space.","Недостатъчно свободно място."));
-            if(MessageBox.Show(this,dir+"\n\n"+L("Apps","Приложения")+": "+m.Packages.Count+
+            if(Notice.Show(this,dir+"\n\n"+L("Apps","Приложения")+": "+m.Packages.Count+
                 "   /   "+L("Manual","Ръчно")+": "+m.ManualApps.Count+"   /   "+L("Folders","Папки")+": "+(opt.Folders?.Count??0)+
                 "\n"+L("Windows settings","Настройки на Windows")+": "+(opt.SettingsIds?.Count??0)+"   /   "+
                 L("App preferences","Настройки на приложенията")+": "+(opt.AppConfigIds?.Count??0)+
                 "\n\n"+L("Create this package?","Създаване на пакета?"),Title,MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+            SelectTab(scanner);
             Run(async ct=>{
                 var log=new List<string>();opt.Log=log.Add;opt.Cancel=ct;
                 string exe=Forms.Application.ExecutablePath;
@@ -299,7 +310,7 @@ namespace OrclWAMP
                 var open=ActionButton(L("Open folder","Отвори папката"),()=>Ui.Open(dir),true);DockPanel.SetDock(open,Dock.Bottom);panel.Children.Add(open);
                 panel.Children.Add(new TextBox{IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                     Text=dir+Environment.NewLine+string.Join(Environment.NewLine,log)});
-                Open(this,result);
+                ShowPage(result);
             });
         }
     }

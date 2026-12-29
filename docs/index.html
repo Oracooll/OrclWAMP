@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OrclWAMP 1.6.002 · Windows migration and backups</title>
-<meta name="description" content="Take your apps, Windows settings and personal folders to a new PC. Portable, open source and available in English and Bulgarian.">
+<title>OrclWAMP 1.7.000 · Windows migration and backups</title>
+<meta name="description" content="Move your apps, Windows settings and files to a new PC. OrclWAMP 1.7.000 adds a compact Ribbon and work tabs. Portable and available in English and Bulgarian.">
 <link rel="icon" href="logo.png">
 <style>
 *{box-sizing:border-box}body{margin:0;color:#142942;background:#f5f8fc;font:17px/1.6 'Segoe UI',system-ui,sans-serif}
@@ -22,51 +22,68 @@ article{padding:32px 0 56px;grid-template-columns:1.05fr .95fr}article img{max-h
 .note{padding:38px 0;max-width:870px}footer{border-top:1px solid #d5dfeb;border-bottom:none;font-size:15px}
 small{display:block;color:#546880}footer a{color:inherit}
 @media(max-width:820px){.hero,article{grid-template-columns:1fr;gap:30px;padding:30px 0}nav,.links{gap:12px}article div{grid-row:1}body{font-size:16px}}
-.tabs.preview{justify-content:center;padding-top:22px}.classic{padding:8px 0 30px}.classic p{max-width:900px}#overview{display:block;cursor:zoom-in}
+.tabs.preview{justify-content:center;padding-top:22px}#overview{display:block;cursor:zoom-in}
+.workspace{border-top:1px solid #d5dfeb;display:grid;grid-template-columns:1.15fr 1fr;gap:6%;padding:36px 0 40px;align-items:center}
+.workspace h2{margin-top:8px}.workspace p{margin-bottom:0}
+.shortcuts{margin:0}.shortcuts div{display:grid;grid-template-columns:7.3em 1fr;align-items:baseline;gap:10px;padding:12px 0}
+.shortcuts div+div{border-top:1px solid #d5dfeb}.shortcuts dd{margin:0}
+kbd{display:inline-block;font:600 14px/1.6 'Segoe UI',system-ui,sans-serif;white-space:nowrap;padding:2px 9px;border:1px solid #bccfe7;border-bottom-width:3px;border-radius:6px;background:#fff}
+@media(max-width:820px){.workspace{grid-template-columns:1fr;gap:14px;padding:24px 0}.shortcuts div{grid-template-columns:6.5em 1fr}}
 .gallery-controls{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-top:34px}
-.gallery-controls .tabs{padding:0}#zoom{cursor:zoom-in}
+.gallery-controls .tabs{padding:0}#zoom{cursor:zoom-in}.hero>*,article>*,.workspace>*{min-width:0}
 button:focus-visible,a:focus-visible{outline:3px solid #d65a0a;outline-offset:4px}
 html[data-theme=dark]{color-scheme:dark}html[data-theme=dark] body{color:#f0f0f0;background:#202020}
-html[data-theme=dark] :is(nav,footer,.gallery,.shot){border-color:#494949}
+html[data-theme=dark] :is(nav,footer,.gallery,.shot,.workspace,.shortcuts div){border-color:#494949}
 html[data-theme=dark] :is(p,small){color:#ccc}
 html[data-theme=dark] :is(.brand,button){color:#f0f0f0}
-html[data-theme=dark] button{background:#373737;border-color:#666}
+html[data-theme=dark] :is(button,kbd){background:#373737;border-color:#666}
 html[data-theme=dark] .tabs button[aria-pressed=true]{color:#fff;background:#214871;border-color:#62b3ff}
 html[data-theme=dark] :is(.eyebrow,a:not(.cta)){color:#ffac61}
 html[data-theme=dark] article img{background:#2b2b2b}
 </style>
 </head>
 <body>
-<nav><span class="brand"><img src="logo.png" alt="">OrclWAMP</span><div class="links"><a href="https://github.com/Oracooll/OrclWAMP">GitHub</a><a href="https://github.com/Oracooll/OrclWAMP/releases/tag/v1.6.002" data-bg="Промени">Release notes</a><button id="lang" data-bg="English">Български</button></div></nav>
+<nav><span class="brand"><img src="logo.png" alt="">OrclWAMP</span><div class="links"><a href="https://github.com/Oracooll/OrclWAMP">GitHub</a><a href="https://github.com/Oracooll/OrclWAMP/releases/tag/v1.7.000" data-bg="Промени">Release notes</a><button id="lang" data-bg="English">Български</button></div></nav>
 <main>
 <section class="hero">
-<div><div class="eyebrow">v1.6.002 &nbsp; / &nbsp; Windows 10 + 11</div>
+<div><div class="eyebrow">v1.7.000 &nbsp; / &nbsp; Windows 10 + 11</div>
 <h1 data-bg="Нов компютър. Позната среда.">Your apps and settings on a new PC.</h1>
 <p data-bg="Избери приложения, настройки и папки. Пренеси пакета с USB носител и прегледай какво ще се инсталира на новия компютър.">Pick your apps, preferences and folders. Carry one migration package on a USB drive and review the installation plan on your next PC.</p>
-<a class="cta" data-bg="Изтегли OrclWAMP.exe ↓" href="https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.002/OrclWAMP.exe">Download OrclWAMP.exe ↓</a>
+<a class="cta" data-bg="Изтегли OrclWAMP.exe ↓" href="https://github.com/Oracooll/OrclWAMP/releases/download/v1.7.000/OrclWAMP.exe">Download OrclWAMP.exe ↓</a>
 <small data-bg="Без инсталация · .NET Framework 4.8 · MIT">Portable · .NET Framework 4.8 · MIT</small></div>
-<div><a id="overview" href="Scanner-Light-en.png"><img class="shot" src="Scanner-Light-en.png" alt="OrclWAMP scanner"></a>
+<div><a id="overview" href="Scanner-Light-en.png"><img class="shot" src="Scanner-Light-en.png" alt="OrclWAMP scanner with compact Ribbon and work tabs"></a>
 <div class="tabs preview"><button data-mode="Light" data-bg="Светла тема" aria-pressed="true">Light theme</button><button data-mode="Dark" data-bg="Тъмна тема" aria-pressed="false">Dark theme</button></div></div></section>
-<section class="classic"><h2 data-bg="Една тема за всички стъпки">One theme from scan to restore</h2>
-<p data-bg="Избери светла или тъмна тема или следвай настройката на Windows. Помощникът за миграция, архивите, обновленията и диагностиката вече използват цветовете и контролите на скенера. Превключи темата тук, за да сравниш екраните.">Choose light or dark mode, or follow Windows. The migration assistant, backups, updates and diagnostics now share the scanner’s colours and controls. Switch themes on this page to compare the screens.</p></section>
+<section class="workspace" aria-labelledby="workspace-title">
+<div><div class="eyebrow" data-bg="Ново във версия 1.7.000">New in 1.7.000</div>
+<h2 id="workspace-title" data-bg="Компактна лента с команди и работни раздели">Compact Ribbon and work tabs</h2>
+<p data-bg="Лентата групира командите по задачи. Свий я, за да виждаш повече приложения. Отвори инструмент в отделен раздел и се върни към избора си в скенера.">The Ribbon groups commands by task. Collapse it to see more apps at once. Open a tool in its own tab, then return to your selection in the scanner.</p>
+<p data-bg="Изборът на файлове и папки и потвържденията за администраторски права се отварят в отделни системни прозорци. Класическият скенер и разширеното възстановяване също използват отделни прозорци.">Windows still opens separate dialogs for file and folder selection and administrator approval. The optional classic scanner and Advanced restore also open separately.</p></div>
+<dl class="shortcuts">
+<div><dt><kbd>Alt+Q</kbd></dt><dd data-bg="Потърси команда на български или английски.">Search commands in English or Bulgarian.</dd></div>
+<div><dt><kbd>Ctrl+F1</kbd></dt><dd data-bg="Свий или разгъни лентата с команди.">Collapse or expand the Ribbon.</dd></div>
+<div><dt><kbd>Ctrl+Tab</kbd></dt><dd data-bg="Премини към следващия работен раздел.">Switch to the next work tab.</dd></div>
+<div><dt><kbd>Ctrl+W</kbd></dt><dd data-bg="Затвори раздела на активния инструмент.">Close the active tool tab.</dd></div>
+</dl>
+</section>
 <section class="gallery">
 <div class="gallery-controls"><div class="tabs" id="tabs"></div><div class="tabs"><button data-mode="Light" data-bg="Светла тема" aria-pressed="true">Light theme</button><button data-mode="Dark" data-bg="Тъмна тема" aria-pressed="false">Dark theme</button></div></div>
 <article><a id="zoom" href="Wizard-Light-en.png"><img class="shot" id="screen" src="Wizard-Light-en.png" alt="Migration assistant"></a>
-<div aria-live="polite"><div class="eyebrow" id="number">01 / 05</div>
+<div aria-live="polite"><div class="eyebrow" id="number">01 / 06</div>
 <h2 id="heading">Plan your move</h2><p id="desc">Scan this PC or load an app profile. Review the selected files and available space before writing.</p>
 <p id="detail"></p></div></article>
 </section>
 <section class="note"><h2 data-bg="След преместването">After the move</h2>
 <p data-bg="Търси, инсталирай или премахвай приложения чрез winget. Избери кои програми да се обновяват всяка седмица. Възстановяването има пробен преглед, пауза между приложенията и продължаване на прекъсната опашка.">Search, install or remove apps through winget. Choose which apps to update each week. Restore includes a dry run, pause between apps and recovery of an interrupted queue.</p>
-<p data-bg="Използвай само доверени пакети. Windows PIN, лицензите и някои системни настройки не се прехвърлят. Някои инсталатори изискват интернет и администраторски права.">Only open trusted packages. Windows PINs, licences and some system preferences stay on the original machine. Some installers require internet access and administrator approval.</p></section>
+<p data-bg="Използвай само доверени пакети. Windows PIN, лицензите и някои системни настройки не се прехвърлят. Някои инсталатори изискват интернет и администраторски права.">Only open trusted packages. Windows PINs, licences and some system preferences stay on the original machine. Some installers require internet access and administrator approval. The optional classic scanner and Advanced restore also open separately.</p></section>
 </main>
-<footer><span>Oracooll · MIT</span><div class="links"><a data-bg="Ръководство" href="https://github.com/Oracooll/OrclWAMP#readme">Guide</a><a data-bg="Проверки" href="https://github.com/Oracooll/OrclWAMP/blob/main/docs/ThemeReview.md">Testing</a><a data-bg="Съобщи за проблем" href="https://github.com/Oracooll/OrclWAMP/issues">Report an issue</a></div></footer>
+<footer><span>Oracooll · MIT</span><div class="links"><a data-bg="Ръководство" href="https://github.com/Oracooll/OrclWAMP#readme">Guide</a><a data-bg="Проверки" href="https://github.com/Oracooll/OrclWAMP/blob/main/docs/RibbonReview.md">Testing</a><a data-bg="Съобщи за проблем" href="https://github.com/Oracooll/OrclWAMP/issues">Report an issue</a></div></footer>
 <script>
 const views=[
 ['Wizard',['Migration','Plan your move','Start with a scan or an app profile. The seven steps cover applications, Windows and app preferences, folders, destination, review and creation.','Keep the package on a separate drive. On the destination PC, run OrclWAMP.exe inside the package.'],['Миграция','Подготви преместването','Сканирай или зареди профил. Седемте стъпки обхващат приложения, настройки на Windows и програмите, папки, местоназначение, преглед и запис.','Запази пакета на отделен носител. На новия компютър стартирай OrclWAMP.exe от пакета.']],
+['Package',['Package','Check your selection','Open Create package from Home. Review the selected apps, choose settings and personal folders, then choose where to save the package.','Switch back to Scanner to change the list. The package tab updates when you return.'],['Пакет','Провери избора си','Отвори „Създай пакет“ от „Начало“. Прегледай приложенията, избери настройки и лични папки и посочи къде да запазиш пакета.','Промени избора в скенера. Когато се върнеш в таба за пакета, списъкът ще е обновен.']],
 ['IntegrityWindow',['Protection','Carry an encrypted copy','Create a password-protected .owa archive. The original package stays where it is. Keep it private and store the password separately.','New packages include SHA-256 checksums for detecting changes. A checksum cannot confirm the identity of the creator.'],['Защита','Пренеси шифровано копие','Създай защитен с парола архив .owa. Оригиналният пакет остава на мястото си. Пази го и съхранявай паролата отделно.','Контролните суми SHA-256 откриват промени в новите пакети. Те не удостоверяват самоличността на автора.']],
 ['BackupWindow',['Backups','Keep earlier versions','Save incremental snapshots of a folder daily, weekly or monthly. Compare two versions and extract files into a separate folder.','Snapshots are unencrypted. Use a private destination and keep the program in place for scheduled runs.'],['Архиви','Върни предишна версия','Архивирай папка всеки ден, всяка седмица или всеки месец. Сравни две версии и извлечи файловете в отделна папка.','Тези архиви не са шифровани. Избери защитена папка и не мести програмата след задаване на графика.']],
-['ScheduleDialog',['Updates','Schedule weekly updates','Pick a weekday and time. Exclude individual apps from the updates window and choose whether to include runtimes.','The task runs while you are signed in. If the computer was asleep, Windows can catch up later.'],['Обновления','Планирай седмичните обновления','Избери ден и час. Изключи отделни приложения от прозореца за обновления и реши дали да включиш средите за изпълнение.','Задачата се изпълнява, когато си влязъл в профила си. Ако компютърът е бил в заспиване, Windows може да я изпълни по-късно.']],
+['ScheduleDialog',['Updates','Schedule weekly updates','Pick a weekday and time. Exclude individual apps from the updates tab and choose whether to include runtimes.','The task runs while you are signed in. If the computer was asleep, Windows can catch up later.'],['Обновления','Планирай седмичните обновления','Избери ден и час. Изключи отделни приложения от таба за обновления и реши дали да включиш средите за изпълнение.','Задачата се изпълнява, когато си влязъл в профила си. Ако компютърът е бил в заспиване, Windows може да я изпълни по-късно.']],
 ['Diagnostics',['Diagnostics','Check before you install','Check winget and its sources. Export version and status information to JSON, CSV, HTML or a ZIP containing all three.','Local logs stay separate. Review them before sharing.'],['Диагностика','Провери преди инсталиране','Провери winget и източниците му. Експортирай версии и статуси в JSON, CSV, HTML или ZIP с трите отчета.','Локалните журнали са отделни. Прегледай ги, преди да ги споделиш.']]
 ];
 const el=id=>document.getElementById(id);
@@ -90,11 +107,27 @@ function select(i){
 }
 function preview(){
     document.documentElement.dataset.theme=mode.toLowerCase();
-    shot('overview','Scanner',bg?'Скенер на OrclWAMP':'OrclWAMP scanner');
+    shot('overview','Scanner',bg?'Скенер с компактна лента с команди и работни раздели':'OrclWAMP scanner with compact Ribbon and work tabs');
     document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;preview();select(index)});
-function draw(){document.documentElement.lang=bg?'bg':'en';document.querySelectorAll('[data-bg]').forEach(n=>{if(!n.dataset.en)n.dataset.en=n.textContent;n.textContent=bg?n.dataset.bg:n.dataset.en});preview();el('tabs').replaceChildren();views.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v[bg?2:1][0];b.onclick=()=>select(i);el('tabs').appendChild(b)});select(index)}
+function draw(){
+    document.documentElement.lang=bg?'bg':'en';
+    document.title=bg?'OrclWAMP 1.7.000 · Миграция и архивиране в Windows':'OrclWAMP 1.7.000 · Windows migration and backups';
+    document.querySelectorAll('[data-bg]').forEach(n=>{
+        if(!n.dataset.en)n.dataset.en=n.textContent;
+        n.textContent=bg?n.dataset.bg:n.dataset.en;
+    });
+    preview();
+    el('tabs').replaceChildren();
+    views.forEach((v,i)=>{
+        const b=document.createElement('button');
+        b.textContent=v[bg?2:1][0];
+        b.onclick=()=>select(i);
+        el('tabs').appendChild(b);
+    });
+    select(index);
+}
 el('lang').onclick=()=>{bg=!bg;history.replaceState(null,'',bg?'#bg':'#en');draw()};draw();
 </script>
 </body></html>

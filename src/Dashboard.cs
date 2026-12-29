@@ -27,7 +27,7 @@ namespace OrclWAMP
             var b=new Button { Content=new TextBlock {Text=caption,TextWrapping=TextWrapping.Wrap},
                 FontWeight=primary?FontWeights.Bold:FontWeights.Normal, ToolTip=caption };
             System.Windows.Automation.AutomationProperties.SetName(b,caption);
-            b.Click+=(s,e)=>{try {run();} catch(Exception ex){MessageBox.Show(ex.Message,Program.AppName);}};
+            b.Click+=(s,e)=>{try {run();} catch(Exception ex){Notice.Show(Window.GetWindow(b),ex.Message,Program.AppName);}};
             // The scanner supplies its own brushes and a two-pixel template.
             if(radius!=2) return b;
             var template=new ControlTemplate(typeof(Button));
@@ -50,7 +50,14 @@ namespace OrclWAMP
             b.Template=template;
             return b;
         }
-        public static void Open(Window owner,Window w){ w.Owner=owner; w.WindowStartupLocation=WindowStartupLocation.CenterOwner; w.ShowDialog(); }
+        public static void Open(Window owner,ClassicDialog page)
+        {
+            var shell=ClassicDialog.FindShell(owner);
+            if(shell!=null){shell.ShowPage(page);return;}
+            page.Owner=owner;
+            page.WindowStartupLocation=WindowStartupLocation.CenterOwner;
+            page.ShowDialog();
+        }
         public static void Launch(string args) => Ui.Launch(System.Windows.Forms.Application.ExecutablePath,args);
     }
 
@@ -76,18 +83,18 @@ namespace OrclWAMP
             Width=Math.Min(Width,SystemParameters.WorkArea.Width);
             Height=Math.Min(Height,SystemParameters.WorkArea.Height);
             Closing+=(s,e)=>{
-                if(IsVisible && WindowState==WindowState.Normal)
+                if(Shell==null && IsVisible && WindowState==WindowState.Normal)
                     AppSettings.Set(new System.Collections.Generic.Dictionary<string,string>{
                         {"DashboardWidth",((int)ActualWidth).ToString()},{"DashboardHeight",((int)ActualHeight).ToString()}});
             };
-            KeyDown+=(s,e)=>{
+            root.KeyDown+=(s,e)=>{
                 if(e.IsRepeat)return;
                 if(e.Key==Key.F5){e.Handled=true;Home();Check();return;}
                 if(Keyboard.Modifiers!=ModifierKeys.Control)return;
                 switch(e.Key){
                     case Key.N:Create();break;
-                    case Key.O:Launch("/restore");break;
-                    case Key.U:Launch("/upgrade");break;
+                    case Key.O:Navigate("/restore");break;
+                    case Key.U:Navigate("/upgrade");break;
                     case Key.Home:Home();break;
                     default:return;
                 }
@@ -106,10 +113,10 @@ namespace OrclWAMP
                 nav.Children.Add(b);
             }
             Link(L("Overview","Общ преглед"),Home,!preferences);
-            Link(L("Scanner","Скенер"),()=>Launch("/scan"));
+            Link(L("Scanner","Скенер"),()=>Navigate("/scan"));
             if(expert) Link(L("Classic scanner","Класически скенер"),()=>Launch("/classic"));
             Link(L("Applications","Приложения"),()=>Open(this,new AppsWindow()));
-            Link(L("Updates","Обновления"),()=>Launch("/upgrade"));
+            Link(L("Updates","Обновления"),()=>Navigate("/upgrade"));
             Link(L("Protection","Защита"),()=>Open(this,new IntegrityWindow()));
             Link(L("Snapshots","Архиви"),()=>Open(this,new BackupWindow()));
             Link(L("Diagnostics","Диагностика"),()=>Open(this,new Diagnostics()));
@@ -133,8 +140,8 @@ namespace OrclWAMP
                 commands.Children.Add(b);
             }
             Command(L("Create a package","Създай пакет"),L("Choose apps, files and preferences.","Избери приложения, файлове и настройки."),Create);
-            Command(L("Restore this PC","Възстанови този компютър"),L("Open a migration package.","Отвори пакет за миграция."),()=>Launch("/restore"));
-            Command(L("App updates","Обнови приложения"),L("Review versions and weekly rules.","Версии и седмичен график."),()=>Launch("/upgrade"));
+            Command(L("Restore this PC","Възстанови този компютър"),L("Open a migration package.","Отвори пакет за миграция."),()=>Navigate("/restore"));
+            Command(L("App updates","Обнови приложения"),L("Review versions and weekly rules.","Версии и седмичен график."),()=>Navigate("/upgrade"));
             Command(L("Preferences","Предпочитания"),L("Change language and appearance.","Език и външен вид."),Preferences);
             page.Children.Add(commands);
             page.Children.Add(LabelText(L("System check","Проверка на системата"),19,true));
@@ -148,10 +155,16 @@ namespace OrclWAMP
                 var path=AppSettings.Get(k);
                 if(!string.IsNullOrEmpty(path)) page.Children.Add(ActionButton(
                     (k=="LastPackage"?L("Package","Пакет"):k=="LastRestore"?L("Restore","Възстановяване"):L("Restore profile","Възстанови профил"))+"   "+path,
-                    ()=>{if(File.Exists(path)) Launch("/restore "+Winget.Quote(path));else MessageBox.Show(L("File unavailable","Файлът е недостъпен"));}));
+                    ()=>{if(File.Exists(path)){if(Shell!=null)Shell.OpenRestore(path);else Launch("/restore "+Winget.Quote(path));}else Notice.Show(this,L("File unavailable","Файлът е недостъпен"));}));
             }
         }
         void Create(){Open(this,new Wizard());Home();}
+        void Navigate(string args){
+            if(Shell==null){Launch(args);return;}
+            if(args=="/restore")Shell.OpenRestore(null);
+            else if(args=="/upgrade")Shell.ShowPage(new UpgradeWindow());
+            else Shell.GoScanner();
+        }
         async void Check()
         {
             if(busy)return;
@@ -199,6 +212,6 @@ namespace OrclWAMP
                 languages.Children.Add(b);
             }
         }
-        void UiError()=>MessageBox.Show(this,L("Could not save preferences.","Настройките не бяха записани."),Program.AppName);
+        void UiError()=>Notice.Show(this,L("Could not save preferences.","Настройките не бяха записани."),Program.AppName);
     }
 }

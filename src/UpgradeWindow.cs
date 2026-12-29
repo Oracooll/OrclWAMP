@@ -61,7 +61,7 @@ namespace OrclWAMP
         AppUpdater.AutoRules rules;
         CancellationTokenSource active;
         bool updating, closing, side;
-        public IntPtr Handle => new WindowInteropHelper(this).Handle;
+        public IntPtr Handle => HostHandle;
         public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {
             new WindowInteropHelper(this).Owner = owner.Handle;
@@ -165,9 +165,11 @@ namespace OrclWAMP
         }
         void Schedule()
         {
+            if(Shell!=null){Shell.ShowPage(new ScheduleDialog());return;}
             using(var d = new ScheduleDialog()) d.ShowDialog(this);
-            ShowSchedule(); Refresh();
+            ScheduleChanged();
         }
+        internal void ScheduleChanged(){ShowSchedule();if(active==null)Refresh();}
         void Exclude(bool exclude)
         {
             if (active != null || list.SelectedItems.Count == 0) return;

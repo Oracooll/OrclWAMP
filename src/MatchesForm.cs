@@ -51,11 +51,11 @@ namespace OrclWAMP
                     else if (m.Prior && !prefs.ContainsKey(Scanner.MatchKey(m.Entry))) prefs[Scanner.MatchKey(m.Entry)] = "";
                 }
                 if (remember.IsChecked == true && prefs.Count > 0 && !AppSettings.Set(prefs))
-                    MessageBox.Show(this,L("Could not save choices.","Изборът не можа да се запише."));
+                    Notice.Show(this,L("Could not save choices.","Изборът не можа да се запише."));
                 DialogResult = true;
             };
             bottom.Children.Add(remember); bottom.Children.Add(accept);
-            bottom.Children.Add(new Button { IsCancel = true, Content = T("Cancel"), Padding = new Thickness(14,7,14,7) });
+            bottom.Children.Add(Desktop.ActionButton(T("Cancel"),Close));
         }
         public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {

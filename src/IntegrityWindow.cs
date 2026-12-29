@@ -37,7 +37,7 @@ namespace OrclWAMP
         string ManifestPath()
         {
             var dialog = new OpenFileDialog { Filter = "OrclWAMP|" + Program.ManifestFileName };
-            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+            return dialog.ShowDialog(HostWindow) == true ? dialog.FileName : null;
         }
 
         void Verify()
@@ -60,7 +60,7 @@ namespace OrclWAMP
             string path = ManifestPath();
             if (path == null) return;
             var target = new SaveFileDialog { Filter = "OrclWAMP|*.owa", DefaultExt = ".owa", FileName = "OrclWAMP-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") };
-            if (target.ShowDialog(this) != true) return;
+            if (target.ShowDialog(HostWindow) != true) return;
             string output = target.FileName;
             if (File.Exists(output)) throw new IOException(L("Choose a new file name.", "Изберете ново име за файла."));
             Work(() => { IntegrityArchive.Pack(path, output, pw); return output; });
@@ -71,7 +71,7 @@ namespace OrclWAMP
             var pw = password.Password;
             if (pw.Length == 0) throw new ArgumentException(L("Enter the archive password.", "Въведете паролата за архива."));
             var file = new OpenFileDialog { Filter = "OrclWAMP|*.owa" };
-            if (file.ShowDialog(this) != true) return;
+            if (file.ShowDialog(HostWindow) != true) return;
             using var folder = new System.Windows.Forms.FolderBrowserDialog { Description = L("Extract into a new subfolder", "Извличане в нова подпапка") };
             if (folder.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
             string parent = folder.SelectedPath, input = file.FileName;

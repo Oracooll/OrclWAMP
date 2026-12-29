@@ -35,7 +35,7 @@ namespace OrclWAMP
         readonly Button stop;
         public List<FolderData> Selected {get;}=new List<FolderData>();
         public CopyResult Result {get; private set;}
-        public IntPtr Handle=>new WindowInteropHelper(this).Handle;
+        public IntPtr Handle=>HostHandle;
         public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {
             new WindowInteropHelper(this).Owner=owner.Handle;
@@ -71,7 +71,7 @@ namespace OrclWAMP
                 using(var d=new Forms.FolderBrowserDialog()){
                     if(d.ShowDialog(this)!=Forms.DialogResult.OK)return;
                     string path=d.SelectedPath;
-                    if(Path.GetPathRoot(path)==path){MessageBox.Show(this,T("Please choose a folder, not a whole drive."));return;}
+                    if(Path.GetPathRoot(path)==path){Notice.Show(this,T("Please choose a folder, not a whole drive."));return;}
                     if(rows.Any(r=>string.Equals(r.Folder.SourcePath,path,StringComparison.OrdinalIgnoreCase)))return;
                     Add(new FolderData{Key="Custom",Name=Path.GetFileName(path),SourcePath=path},true);
                     Run(false);

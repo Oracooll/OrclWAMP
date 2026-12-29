@@ -21,7 +21,7 @@ namespace OrclWAMP
         protected readonly WrapPanel buttons = new WrapPanel();
         protected readonly StackPanel top = new StackPanel();
         readonly GridView view = new GridView();
-        public IntPtr Handle => new WindowInteropHelper(this).Handle;
+        public IntPtr Handle => HostHandle;
         public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {
             if (owner is Window w) Owner = w;

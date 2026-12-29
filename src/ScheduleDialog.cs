@@ -22,7 +22,7 @@ namespace OrclWAMP
         readonly Button _save, _runNow;
         UpdateSchedule _current;
         bool _readFailed, _blocked, _busy, _stateOk = true, _runtimesKnown, _runtimesLoaded;
-        public IntPtr Handle => new WindowInteropHelper(this).Handle;
+        public IntPtr Handle => HostHandle;
         public Forms.DialogResult ShowDialog(Forms.IWin32Window owner)
         {
             if (owner is Window w) Owner = w;

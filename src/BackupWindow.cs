@@ -85,7 +85,7 @@ namespace OrclWAMP
             int period = frequency.SelectedIndex, time = hour.SelectedIndex;
             if (!Directory.Exists(from) || !Directory.Exists(to)) throw new IOException(L("Choose two existing folders.", "Изберете две съществуващи папки."));
             if (!int.TryParse(retention.Text, out int keep) || keep < 1 || keep > 365) throw new ArgumentException(L("Choose 1–365 versions.", "Изберете 1–365 версии."));
-            if (MessageBox.Show(this, (scheduled ? L("Replace the schedule?", "Замяна на графика?") : L("Start backup?", "Стартиране на архивирането?"))
+            if (Notice.Show(this, (scheduled ? L("Replace the schedule?", "Замяна на графика?") : L("Start backup?", "Стартиране на архивирането?"))
                 + "\n" + from + "\n→ " + to + "\n" + L("Older versions beyond this limit will be deleted: ", "По-старите версии над този лимит ще бъдат изтрити: ") + keep,
                 Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             Work(() => scheduled ? BackupStore.Schedule(from, to, keep, period, time) : BackupStore.Capture(from, to, keep));
@@ -96,7 +96,7 @@ namespace OrclWAMP
             var chooser = new Microsoft.Win32.OpenFileDialog { Filter = "OrclWAMP|*.snapshot.json", Title = title };
             string dir = Path.Combine(destination.Text.Trim(), BackupStore.Folder);
             if (Directory.Exists(dir)) chooser.InitialDirectory = dir;
-            return chooser.ShowDialog(this) == true ? chooser.FileName : null;
+            return chooser.ShowDialog(HostWindow) == true ? chooser.FileName : null;
         }
 
         void Extract()

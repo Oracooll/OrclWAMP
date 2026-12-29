@@ -14,7 +14,7 @@ namespace OrclWAMP
     // combined reports, restart and unattended workflows.
     internal sealed class RestoreWindow : ClassicDialog, System.Windows.Forms.IWin32Window
     {
-        IntPtr System.Windows.Forms.IWin32Window.Handle => new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        IntPtr System.Windows.Forms.IWin32Window.Handle => HostHandle;
         sealed class Row
         {
             public PackageRef Package;
@@ -65,8 +65,7 @@ namespace OrclWAMP
             pin = new CheckBox { Content = L("Exact versions", "Точни версии"), IsChecked = m.PinVersions,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12), Foreground = Ink, FontSize = 12 };
             controls.Children.Add(pin);
-            controls.Children.Add(ActionButton(L("Dry run", "Пробен преглед"), () => Open(this,
-                new RestorePreview(manifest, Selected().Select(r => r.Package).ToList(), pin.IsChecked == true, false))));
+            controls.Children.Add(ActionButton(L("Dry run", "Пробен преглед"), Preview));
             controls.Children.Add(ActionButton(L("Install…", "Инсталиране…"), Install, true));
             header.Children.Add(controls);
             var bottom = new DockPanel();
@@ -98,9 +97,18 @@ namespace OrclWAMP
             {
                 if (job == null) return;
                 e.Cancel = true;
-                if (!installing || MessageBox.Show(this, L("Stop the active installation?", "Спиране на текущата инсталация?"), Title,
+                if (!installing || Notice.Show(this, L("Stop the active installation?", "Спиране на текущата инсталация?"), Title,
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes) job?.Cancel();
             };
+        }
+
+        internal async void Preview()
+        {
+            if(job!=null)return;
+            try{
+                var view=new RestorePreview(manifest,Selected().Select(r=>r.Package).ToList(),pin.IsChecked==true,false);
+                await view.PickAsync(this);
+            }catch(Exception ex){status.Text=ex.Message;}
         }
 
         void AddRestoreActions(StackPanel header)
@@ -110,11 +118,11 @@ namespace OrclWAMP
             string configs = Path.Combine(root, AppConfigs.FolderName);
             string personal = Path.Combine(root, PersonalFiles.FolderName);
 
-            void Add(string label, Action show)
+            void Add(string label, Func<Task> show)
             {
-                restoreActions.Children.Add(ActionButton(label, () =>
+                restoreActions.Children.Add(ActionButton(label, async () =>
                 {
-                    if (job == null) show();
+                    try{if(job==null)await show();}catch(Exception ex){Notice.Show(this,ex.Message,Title);}
                 }, true));
             }
 
@@ -122,33 +130,33 @@ namespace OrclWAMP
             if (Path.GetFileName(file).Equals(Program.ManifestFileName, StringComparison.OrdinalIgnoreCase))
             {
                 if (File.Exists(Path.Combine(personal, PersonalFiles.FileName)))
-                    Add(L("Personal files", "Лични файлове"), () =>
+                    Add(L("Personal files", "Лични файлове"), async () =>
                     {
                         var data = PersonalFiles.Load(personal);
                         if (data == null || data.Folders.Count == 0) throw MissingData();
                         using var dialog = new FilesForm(data, personal);
-                        Open(this, dialog);
+                        await dialog.PickAsync(this);
                         if (dialog.Result != null) AppSettings.Set("LastRestore", file);
                     });
                 if (File.Exists(Path.Combine(settings, WinSettings.FileName)))
-                    Add(L("Windows settings", "Настройки на Windows"), () =>
+                    Add(L("Windows settings", "Настройки на Windows"), async () =>
                     {
                         var data = WinSettings.Load(settings);
                         if (data == null || !data.Groups.Any(g => WinSettings.Find(g.Id) != null)) throw MissingData();
                         using var secrets = new PackageSecrets(root);
                         using var dialog = new SettingsForm(data, settings, secrets);
-                        try { Open(this, dialog); }
+                        try { await dialog.PickAsync(this); }
                         finally { WinSettings.SecretsRoot = null; }
                         if (dialog.LastResult != null) AppSettings.Set("LastRestore", file);
                     });
                 if (File.Exists(Path.Combine(configs, AppConfigs.FileName)))
-                    Add(L("App preferences", "Настройки на приложенията"), () =>
+                    Add(L("App preferences", "Настройки на приложенията"), async () =>
                     {
                         var data = AppConfigs.Load(configs);
                         if (data == null || data.Apps.Count == 0) throw MissingData();
                         using var secrets = new PackageSecrets(root);
                         using var dialog = new AppConfigsForm(data, configs, secrets);
-                        Open(this, dialog);
+                        await dialog.PickAsync(this);
                         if (dialog.Result != null) AppSettings.Set("LastRestore", file);
                     });
             }
@@ -161,18 +169,18 @@ namespace OrclWAMP
         static InvalidDataException MissingData() => new InvalidDataException(L("No supported items found. Check the original package.",
             "Няма поддържани елементи. Проверете оригиналния пакет."));
 
-        void Manual()
+        async Task Manual()
         {
             void Changed()
             {
                 if (manifest.Indexed)
                 {
-                    MessageBox.Show(this, L("Edited links apply to this session only. Package checksums are preserved.",
+                    Notice.Show(this, L("Edited links apply to this session only. Package checksums are preserved.",
                         "Адресите се променят само за тази сесия. Контролните суми на пакета се запазват."), Title);
                     return;
                 }
                 try { manifest.Save(file); }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, Title); }
+                catch (Exception ex) { Notice.Show(this, ex.Message, Title); }
             }
             void Checklist()
             {
@@ -182,17 +190,21 @@ namespace OrclWAMP
                     File.WriteAllText(report, PackageWriter.Report(manifest), new System.Text.UTF8Encoding(false));
                     Ui.Open(report);
                 }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, Title); }
+                catch (Exception ex) { Notice.Show(this, ex.Message, Title); }
             }
             using var dialog = new ManualAppsForm(manifest.ManualApps, Changed, Checklist);
-            dialog.ShowDialog(this);
+            await dialog.PickAsync(this);
         }
 
         void Advanced()
         {
             if (job != null) return;
-            using var form = new RestoreForm(manifest, file, false, false, null);
-            form.ShowDialog(this);
+            var gate=AppUpdater.TryLock();
+            if(gate==null){status.Text=L("Another installation is running.","Изпълнява се друга инсталация.");return;}
+            try{
+                using var form = new RestoreForm(manifest, file, false, false, null);
+                form.ShowDialog(this);
+            }finally{AppUpdater.Unlock(gate);}
             if (rows.Count > 0) Scan();
         }
 
@@ -229,7 +241,7 @@ namespace OrclWAMP
                 var pending = BackupResume.Read(checkpoint, rows.Count);
                 var installed = await Task.Run(() => Scanner.InstalledIdsAsync(token));
                 token.ThrowIfCancellationRequested();
-                bool resume = pending != null && MessageBox.Show(this,
+                bool resume = pending != null && Notice.Show(this,
                     L("Select only the pending apps from the interrupted installation?", "Да се изберат ли само оставащите приложения от прекъснатата инсталация?"),
                     Title, MessageBoxButton.YesNo) == MessageBoxResult.Yes;
                 foreach (var r in rows)
@@ -254,9 +266,11 @@ namespace OrclWAMP
             var queue = Selected();
             if (queue.Count == 0) { status.Text = Lang.T("No apps are ticked."); return; }
             if (!Winget.IsAvailable) { status.Text = L("Repair winget in Advanced.", "Поправете winget в Разширени."); return; }
-            if (MessageBox.Show(this, L("Install the selected applications and accept their package and source agreements?   ",
+            if (Notice.Show(this, L("Install the selected applications and accept their package and source agreements?   ",
                 "Инсталирате ли избраните приложения и приемате ли условията на пакетите и източниците?   ") + queue.Count,
                 Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            var gate=AppUpdater.TryLock();
+            if(gate==null){status.Text=L("Another installation is running.","Изпълнява се друга инсталация.");return;}
             var token = Begin(true);
             using var busy = Ui.Busy();
             Ui.KeepAwake(true);
@@ -306,9 +320,10 @@ namespace OrclWAMP
                 }
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, Title); }
+            catch (Exception ex) { Notice.Show(this, ex.Message, Title); }
             finally
             {
+                AppUpdater.Unlock(gate);
                 Ui.KeepAwake(false);
                 Diagnostics.Record(L("Restore","Възстановяване")+"   "+(queue.Count-remaining.Count)+" / "+queue.Count);
                 status.Text = L("Completed: ", "Завършени: ") + (queue.Count - remaining.Count) + " / " + queue.Count

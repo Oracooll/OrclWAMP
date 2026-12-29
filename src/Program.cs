@@ -12,9 +12,9 @@ using static OrclWAMP.Lang;
 [assembly: AssemblyCompany("Oracooll")]
 [assembly: AssemblyProduct("OrclWAMP - Oracooll Winget App Migration Program")]
 [assembly: AssemblyCopyright("Copyright © Oracooll 2026 - MIT License")]
-[assembly: AssemblyVersion("1.6.2.0")]
-[assembly: AssemblyFileVersion("1.6.2.0")]
-[assembly: AssemblyInformationalVersion("1.6.002")]
+[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyFileVersion("1.7.0.0")]
+[assembly: AssemblyInformationalVersion("1.7.000")]
 [assembly: ComVisible(false)]
 // Opts into .NET 4.8 behaviour (e.g. long path support when copying personal files).
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
@@ -79,9 +79,17 @@ namespace OrclWAMP
         public const string RepoUrl = "https://github.com/Oracooll/OrclWAMP";
 
         public static string AppDir => Path.GetDirectoryName(Application.ExecutablePath);
-        public const string VersionText = "1.6.002";
+        public const string VersionText = "1.7.000";
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+        static void StartPage(Func<ClassicDialog> page)
+        {
+            var app=new System.Windows.Application();
+            var shell=new ClassicWindow(false);
+            shell.Loaded+=(s,e)=>shell.ShowPage(page());
+            app.Run(shell);
+        }
 
         [STAThread]
         static int Main(string[] args)
@@ -96,7 +104,7 @@ namespace OrclWAMP
 
             CleanTemp();
             if(args.Length==1 && args[0].Equals("/dashboard",StringComparison.OrdinalIgnoreCase)){
-                new System.Windows.Application().Run(new Dashboard());return 0;
+                StartPage(()=>new Dashboard());return 0;
             }
             if(args.Length==1 && args[0].Equals("/classic",StringComparison.OrdinalIgnoreCase)){
                 Application.Run(new MainForm());return 0;
@@ -104,13 +112,13 @@ namespace OrclWAMP
             if(args.Length>0 && args[0].Equals("/diagnostics",StringComparison.OrdinalIgnoreCase)){
                 if(args.Length==2)return Diagnostics.Report(args[1]);
                 if(args.Length!=1)return 2;
-                new System.Windows.Application().Run(new Diagnostics());return 0;
+                StartPage(()=>new Diagnostics());return 0;
             }
             if(args.Length==2 && args[0].Equals("/verify",StringComparison.OrdinalIgnoreCase)){
                 try{Integrity.Verify(args[1]);return Manifest.Load(args[1]).Indexed?0:3;}catch{return 1;}
             }
             if(args.Length==1 && args[0].Equals("/wizard",StringComparison.OrdinalIgnoreCase)){
-                new System.Windows.Application().Run(new Wizard());return 0;
+                StartPage(()=>new Wizard());return 0;
             }
             if(args.Length==1 && string.Equals(args[0],"/snapshot",StringComparison.OrdinalIgnoreCase)) return BackupStore.RunScheduled();
             var o = Options.Parse(args);
@@ -119,7 +127,7 @@ namespace OrclWAMP
 
             if (o.CsvPath != null || o.PackageDir != null) return Headless(o);
             if (o.Upgrade && o.Unattended) { _quiet = true; return AppUpdater.RunUnattended(); }
-            if (o.Upgrade) { new System.Windows.Application().Run(new UpgradeWindow()); return 0; }
+            if (o.Upgrade) { StartPage(()=>new UpgradeWindow()); return 0; }
 
             string manifest = o.ManifestPath;
             if (manifest == null && !o.Scan)
@@ -145,7 +153,7 @@ namespace OrclWAMP
                     MessageBox.Show(T("Could not read the package file:") + "\r\n" + manifest + "\r\n\r\n" + ex.Message, AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return 1;
                 }
-                if(!o.Unattended && !o.Elevated){new System.Windows.Application().Run(new RestoreWindow(m,Path.GetFullPath(manifest)));return 0;}
+                if(!o.Unattended && !o.Elevated){StartPage(()=>new RestoreWindow(m,Path.GetFullPath(manifest)));return 0;}
                 var form = new RestoreForm(m, Path.GetFullPath(manifest), o.Unattended, o.Elevated, o.LauncherSid);
                 Application.Run(form);
                 return form.ExitCode;
@@ -211,5 +219,3 @@ namespace OrclWAMP
         }
     }
 }
-
-

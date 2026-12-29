@@ -28,15 +28,18 @@ namespace OrclWAMP
         /// Takes the update lock. A mutex made by an elevated process can't even be opened from a normal one
         /// (and the other way round) – that also means another OrclWAMP holds it.
         /// </summary>
+        // Windows mutexes are recursive. Two tabs share the same dispatcher thread.
+        [ThreadStatic] static Mutex acquired;
         public static Mutex TryLock()
         {
+            if(acquired!=null)return null;
             Mutex m = null;
             try
             {
                 m = new Mutex(false, MutexName);
                 bool owned;
                 try { owned = m.WaitOne(0); } catch (AbandonedMutexException) { owned = true; }
-                if (owned) return m;
+                if (owned) return acquired=m;
             }
             catch (UnauthorizedAccessException) { }
             catch (WaitHandleCannotBeOpenedException) { }
@@ -47,6 +50,7 @@ namespace OrclWAMP
         public static void Unlock(Mutex m)
         {
             if (m == null) return;
+            if(acquired==m)acquired=null;
             try { m.ReleaseMutex(); } catch { }
             m.Dispose();
         }

@@ -394,10 +394,10 @@ namespace OrclWAMP
             catch (Exception ex) { MessageBox.Show(ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
-        public static void Info(IWin32Window owner, string text) => MessageBox.Show(owner, text, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
-        public static void Warn(IWin32Window owner, string text) => MessageBox.Show(owner, text, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-        public static void Error(IWin32Window owner, string text) => MessageBox.Show(owner, text, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
-        public static bool Ask(IWin32Window owner, string text) => MessageBox.Show(owner, text, Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+        public static void Info(IWin32Window owner, string text) => Notice.Show(owner,text,Program.AppName,System.Windows.MessageBoxButton.OK,System.Windows.MessageBoxImage.Information);
+        public static void Warn(IWin32Window owner, string text) => Notice.Show(owner,text,Program.AppName,System.Windows.MessageBoxButton.OK,System.Windows.MessageBoxImage.Warning);
+        public static void Error(IWin32Window owner, string text) => Notice.Show(owner,text,Program.AppName,System.Windows.MessageBoxButton.OK,System.Windows.MessageBoxImage.Error);
+        public static bool Ask(IWin32Window owner, string text) => Notice.Show(owner,text,Program.AppName,System.Windows.MessageBoxButton.YesNo,System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes;
 
         // ---- keep the PC awake while installing ----
         [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint esFlags);

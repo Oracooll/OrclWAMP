@@ -253,7 +253,7 @@ namespace OrclWAMP
 
         string Prompt(string title,string text,string value)
         {
-            var dialog = new ClassicDialog { Title = title, Owner = this, Width = 640, Height = 260,
+            var dialog = new ClassicDialog { Title = title, Width = 640, Height = 260,
                 MinWidth = 390, MinHeight = 210, Background = CanvasColor, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             var body = new StackPanel { Margin = new Thickness(10) };
             body.Children.Add(Heading(title)); dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -268,7 +268,7 @@ namespace OrclWAMP
             cancel.IsCancel = true;
             actions.Children.Add(ok); actions.Children.Add(cancel);
             dialog.Loaded += (s,e) => field.Focus();
-            return dialog.ShowDialog() == true ? field.Text : null;
+            return dialog.PromptFor(this) ? field.Text : null;
         }
         static void OpenFolder()
         {
