@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OrclWAMP 1.6.000 · Windows migration and backups</title>
+<title>OrclWAMP 1.6.001 · Windows migration and backups</title>
 <meta name="description" content="Take your apps, Windows settings and personal folders to a new PC. Portable, open source and available in English and Bulgarian.">
 <link rel="icon" href="logo.png">
 <style>
@@ -22,18 +22,22 @@ article{padding:32px 0 56px;grid-template-columns:1.05fr .95fr}article img{max-h
 .note{padding:38px 0;max-width:870px}footer{border-top:1px solid #d5dfeb;border-bottom:none;font-size:15px}
 small{display:block;color:#546880}footer a{color:inherit}
 @media(max-width:820px){.hero,article{grid-template-columns:1fr;gap:30px;padding:30px 0}nav,.links{gap:12px}article div{grid-row:1}body{font-size:16px}}
+.tabs.preview{justify-content:center;padding-top:22px}.classic{padding:8px 0 30px}.classic p{max-width:900px}#overview{display:block;cursor:zoom-in}
 </style>
 </head>
 <body>
-<nav><span class="brand"><img src="logo.png" alt="">OrclWAMP</span><div class="links"><a href="https://github.com/Oracooll/OrclWAMP">GitHub</a><a href="https://github.com/Oracooll/OrclWAMP/releases/tag/v1.6.000" data-bg="Промени">Release notes</a><button id="lang" data-bg="English">Български</button></div></nav>
+<nav><span class="brand"><img src="logo.png" alt="">OrclWAMP</span><div class="links"><a href="https://github.com/Oracooll/OrclWAMP">GitHub</a><a href="https://github.com/Oracooll/OrclWAMP/releases/tag/v1.6.001" data-bg="Промени">Release notes</a><button id="lang" data-bg="English">Български</button></div></nav>
 <main>
 <section class="hero">
-<div><div class="eyebrow">v1.6.000 &nbsp; / &nbsp; Windows 10 + 11</div>
+<div><div class="eyebrow">v1.6.001 &nbsp; / &nbsp; Windows 10 + 11</div>
 <h1 data-bg="Нов компютър. Позната среда.">Your apps and settings on a new PC.</h1>
 <p data-bg="Избери приложения, настройки и папки. Пренеси пакета с USB носител и прегледай какво ще се инсталира на новия компютър.">Pick your apps, preferences and folders. Carry one migration package on a USB drive and review the installation plan on your next PC.</p>
-<a class="cta" data-bg="Изтегли OrclWAMP.exe ↓" href="https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.000/OrclWAMP.exe">Download OrclWAMP.exe ↓</a>
+<a class="cta" data-bg="Изтегли OrclWAMP.exe ↓" href="https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.001/OrclWAMP.exe">Download OrclWAMP.exe ↓</a>
 <small data-bg="Без инсталация · .NET Framework 4.8 · MIT">Portable · .NET Framework 4.8 · MIT</small></div>
-<a id="overview" href="Dashboard-en.png"><img class="shot" src="Dashboard-en.png" alt="OrclWAMP dashboard"></a></section>
+<div><a id="overview" href="Scanner-Light-en.png"><img class="shot" src="Scanner-Light-en.png" alt="OrclWAMP scanner"></a>
+<div class="tabs preview"><button id="light" data-bg="Светла тема" aria-pressed="true">Light theme</button><button id="dark" data-bg="Тъмна тема" aria-pressed="false">Dark theme</button></div></div></section>
+<section class="classic"><h2 data-bg="Класическият изглед се завръща">The classic layout returns</h2>
+<p data-bg="Версия 1.6.001 отваря директно WPF скенера. Филтрирай приложенията и избери настройки и папки на един екран. Създай пакет веднага или продължи с помощника. Предишното табло е в Инструменти → Общ преглед.">Version 1.6.001 opens directly into the WPF scanner. Filter apps, select preferences and pick folders on one screen. Create a package immediately or continue with the assistant. The previous dashboard is under Tools → Dashboard.</p></section>
 <section class="gallery">
 <div class="tabs" id="tabs"></div>
 <article><a id="zoom" href="Wizard-en.png"><img class="shot" id="screen" src="Wizard-en.png" alt="Migration assistant"></a>
@@ -45,7 +49,7 @@ small{display:block;color:#546880}footer a{color:inherit}
 <p data-bg="Търси, инсталирай или премахвай приложения чрез winget. Избери кои програми да се обновяват всяка седмица. Възстановяването има пробен преглед, пауза между приложенията и продължаване на прекъсната опашка.">Search, install or remove apps through winget. Choose which apps to update each week. Restore includes a dry run, pause between apps and recovery of an interrupted queue.</p>
 <p data-bg="Използвай само доверени пакети. Windows PIN, лицензите и някои системни настройки не се прехвърлят. Някои инсталатори изискват интернет и администраторски права.">Only open trusted packages. Windows PINs, licences and some system preferences stay on the original machine. Some installers require internet access and administrator approval.</p></section>
 </main>
-<footer><span>Oracooll · MIT</span><div class="links"><a data-bg="Ръководство" href="https://github.com/Oracooll/OrclWAMP#readme">Guide</a><a data-bg="Проверки" href="https://github.com/Oracooll/OrclWAMP/blob/main/docs/Review.md">Testing</a><a data-bg="Съобщи за проблем" href="https://github.com/Oracooll/OrclWAMP/issues">Report an issue</a></div></footer>
+<footer><span>Oracooll · MIT</span><div class="links"><a data-bg="Ръководство" href="https://github.com/Oracooll/OrclWAMP#readme">Guide</a><a data-bg="Проверки" href="https://github.com/Oracooll/OrclWAMP/blob/main/docs/ClassicReview.md">Testing</a><a data-bg="Съобщи за проблем" href="https://github.com/Oracooll/OrclWAMP/issues">Report an issue</a></div></footer>
 <script>
 const views=[
 ['Wizard',['Migration','Plan your move','Start with a scan or an app profile. The seven steps cover applications, Windows and app preferences, folders, destination, review and creation.','Keep the package on a separate drive. On the destination PC, run OrclWAMP.exe inside the package.'],['Миграция','Подготви преместването','Сканирай или зареди профил. Седемте стъпки обхващат приложения, настройки на Windows и програмите, папки, местоназначение, преглед и запис.','Запази пакета на отделен носител. На новия компютър стартирай OrclWAMP.exe от пакета.']],
@@ -57,7 +61,15 @@ const el=id=>document.getElementById(id);
 let bg=location.hash==='#bg'||(!location.hash&&navigator.language.startsWith('bg')),index=0;
 function shot(link,key,alt){const a=el(link);a.href=key+(bg?'-bg.png':'-en.png');a.firstChild.src=a.href;a.firstChild.alt=alt}
 function select(i){index=i;const item=views[i],copy=item[bg?2:1];shot('zoom',item[0],copy[1]);el('heading').textContent=copy[1];el('desc').textContent=copy[2];el('detail').textContent=copy[3];el('number').textContent='0'+(i+1)+' / 04';Array.from(el('tabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
-function draw(){document.documentElement.lang=bg?'bg':'en';document.querySelectorAll('[data-bg]').forEach(n=>{if(!n.dataset.en)n.dataset.en=n.textContent;n.textContent=bg?n.dataset.bg:n.dataset.en});shot('overview','Dashboard',bg?'Начален екран':'Dashboard');el('tabs').replaceChildren();views.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v[bg?2:1][0];b.onclick=()=>select(i);el('tabs').appendChild(b)});select(index)}
+let dark=false;
+function preview(){
+    shot('overview',dark?'Scanner-Dark':'Scanner-Light',bg?'Скенер на OrclWAMP':'OrclWAMP scanner');
+    el('light').setAttribute('aria-pressed',!dark);
+    el('dark').setAttribute('aria-pressed',dark);
+}
+el('light').onclick=()=>{dark=false;preview()};
+el('dark').onclick=()=>{dark=true;preview()};
+function draw(){document.documentElement.lang=bg?'bg':'en';document.querySelectorAll('[data-bg]').forEach(n=>{if(!n.dataset.en)n.dataset.en=n.textContent;n.textContent=bg?n.dataset.bg:n.dataset.en});preview();el('tabs').replaceChildren();views.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v[bg?2:1][0];b.onclick=()=>select(i);el('tabs').appendChild(b)});select(index)}
 el('lang').onclick=()=>{bg=!bg;history.replaceState(null,'',bg?'#bg':'#en');draw()};draw();
 </script>
 </body></html>

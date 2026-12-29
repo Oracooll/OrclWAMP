@@ -1,18 +1,22 @@
 <img src="assets/logo.png" width="64" align="left" alt="OrclWAMP logo">
 
-# OrclWAMP 1.6.000
+# OrclWAMP 1.6.001
 
 Move applications, selected settings and personal folders to another Windows PC. Keep applications updated and save incremental folder backups from the same portable executable.
 
-[**Download OrclWAMP.exe**](https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.000/OrclWAMP.exe) · [Website](https://oracooll.github.io/OrclWAMP/) · [Български](https://oracooll.github.io/OrclWAMP/#bg) · [Release history](CHANGELOG.md)
+[**Download OrclWAMP.exe**](https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.001/OrclWAMP.exe) · [Website](https://oracooll.github.io/OrclWAMP/) · [Български](https://oracooll.github.io/OrclWAMP/#bg) · [Release history](CHANGELOG.md)
 
-![WPF dashboard in dark mode](docs/Dashboard-en.png)
+![Classic WPF scanner in dark mode](docs/Scanner-Dark-en.png)
+
+[Light theme](docs/Scanner-Light-en.png) · [Bulgarian dark theme](docs/Scanner-Dark-bg.png) · [Five review rounds](docs/ClassicReview.md)
+
+**New in 1.6.001** — Start in the compact WPF scanner. Use F5 to rescan, Ctrl+F to search and Ctrl+S to save a profile. Open the previous dashboard under **Tools → Dashboard** or run /dashboard.
 
 Windows 10 or 11 with .NET Framework 4.8. No separate OrclWAMP installer. App downloads use winget and generally require internet access. Some installers prompt for administrator rights or require a restart.
 
 ## Moving to another PC
 
-1. **Start on the old PC.** Choose **Create a package** (Ctrl+N). Scan installed apps, search the winget catalogue or open a JSON profile. Review uncertain matches and manual applications.
+1. **Start on the old PC.** Select apps in the scanner and choose **Create migration package** or open the assistant with Ctrl+N. Scan installed apps, search the winget catalogue or open a JSON profile. Review uncertain matches and manual applications.
 2. **Choose what travels.** Select Windows preferences, application configurations and personal folders. The wizard also supports settings-only packages. Check the estimated size, destination and log for skipped items.
 3. **Carry the complete folder.** The package includes the executable, manifest, checksum index, selected data, manual app checklist and fallback scripts. Replacing a valid existing package retains the previous folder alongside it. Plan for space for both.
 4. **Open the package on the destination PC.** Launch its OrclWAMP.exe or press Ctrl+O in a separate trusted copy. Review the dry run. Choose apps, personal files or settings. Pause between apps, retry failures or reopen the same manifest to review a pending queue.
@@ -37,9 +41,9 @@ Reference reports help you reconfigure the new PC manually. Licences, Windows PI
 
 **Use only trusted packages.** SHA-256 checksums detect changes to indexed files. They cannot establish who created a package. Legacy packages without an index remain readable.
 
-A password in the wizard covers the selected sensitive entries. For a password-protected copy of the complete migration payload, open **Protection** and create a separate **.owa** archive outside the package. Keep the original folder private. Extract to a trusted location before restoring. Passwords cannot be recovered.
+A password in the wizard covers the selected sensitive entries. For a password-protected copy of the complete migration payload, open **Tools → Package protection** and create a separate **.owa** archive outside the package. Keep the original folder private. Extract to a trusted location before restoring. Passwords cannot be recovered.
 
-**Snapshots** stores versioned folder contents in OrclWAMP-Snapshots. Only new content is copied. Compare versions and extract files to another folder. Use a separate destination per source. Set retention from 1 to 365 versions and optionally schedule daily, weekly or monthly runs. Keep the executable in place. **Folder snapshots are unencrypted.**
+**Backups** stores versioned folder contents in OrclWAMP-Snapshots. Only new content is copied. Compare versions and extract files to another folder. Use a separate destination per source. Set retention from 1 to 365 versions and optionally schedule daily, weekly or monthly runs. Keep the executable in place. **Folder snapshots are unencrypted.**
 
 ![Incremental backups and schedules](docs/BackupWindow-en.png)
 
@@ -48,22 +52,23 @@ A password in the wizard covers the selected sensitive entries. For a password-p
 - **Applications** searches the winget catalogue, shows versions, manages favourites and supports batch install, update, reinstall and uninstall. Review the confirmation before removing anything.
 - **Updates** (Ctrl+U) lists available versions. Choose weekly exclusions and runtime preferences. Scheduled tasks run while signed in under your user account.
 - **Diagnostics** checks winget sources and OrclWAMP releases, shows recent activity and exports system reports. Logs may contain personal information and stay separate from the diagnostic export.
-- **Preferences** changes appearance, enables expert tools and switches the language after restart.
+- Use **EN / BG** and the theme buttons at the top of the scanner. The dashboard also includes Preferences.
 
 The primary interface uses WPF. The optional classic scanner, advanced restore, elevated or unattended workflows and tray integration still use Windows Forms. Choose **Advanced** for repair, administrator options and the combined migration report.
 
 ## Български
 
-От **Preferences** изберете **Български** и рестартирайте програмата. На стария компютър изберете **Създай пакет**. Прехвърлете цялата папка и отворете OrclWAMP.exe на новия компютър. Проверете списъка и използвайте **Пробен преглед** преди инсталиране.
+Изберете **BG** горе вдясно. Маркирайте приложенията в таблицата и изберете **Създаване на пакет за миграция**. С Ctrl+N можете да продължите с помощника. Предишното табло е в **Инструменти → Общ преглед**. Прехвърлете цялата папка и отворете OrclWAMP.exe на новия компютър. Проверете списъка и използвайте **Пробен преглед** преди инсталиране.
 
-За криптирано копие на целия пакет използвайте **Защита**. Паролата в помощника защитава само чувствителните записи. Архивите на папки по график не са шифровани.
+За криптирано копие на целия пакет използвайте **Инструменти → Защита на пакета**. Паролата в помощника защитава само чувствителните записи. Архивите на папки по график не са шифровани.
 
-![Начален екран на български](docs/Dashboard-bg.png)
+![Начален екран на български](docs/Scanner-Light-bg.png)
 
 ## Command line
 
 ~~~text
-OrclWAMP.exe                         Dashboard or adjacent migration package
+OrclWAMP.exe                         WPF scanner or adjacent migration package
+OrclWAMP.exe /dashboard              Open the previous dashboard
 OrclWAMP.exe /wizard                 Open the seven-step migration assistant
 OrclWAMP.exe /scan                   Scan this PC in WPF
 OrclWAMP.exe /classic                Open the compatibility scanner
