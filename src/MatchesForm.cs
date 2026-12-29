@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -9,7 +9,7 @@ using static OrclWAMP.Lang;
 
 namespace OrclWAMP
 {
-    internal sealed class MatchesForm : Window, IDisposable
+    internal sealed class MatchesForm : ClassicDialog, IDisposable
     {
         public List<Scanner.WingetMatch> Result { get; } = new List<Scanner.WingetMatch>();
         static string L(string en,string bg) => IsBg ? bg : en;
@@ -17,9 +17,9 @@ namespace OrclWAMP
         {
             Title = T("winget packages found for manual apps");
             Width = 990; Height = 580; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FontFamily = new System.Windows.Media.FontFamily("Segoe UI"); FontSize = 14;
-            var panel = new DockPanel { Margin = new Thickness(18) };
-            Content = panel;
+            FontFamily = new System.Windows.Media.FontFamily("Segoe UI"); FontSize = 12;
+            var panel = new DockPanel { Margin = new Thickness(10) };
+            Content = panel; var banner=Heading(Title); DockPanel.SetDock(banner,Dock.Top); panel.Children.Add(banner);
             var info = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,14),
                 Text = L("Choose one package per app. Check the ID. *Publisher is estimated from the package ID. Architecture comes from the displayed names.",
                 "Изберете по един пакет за приложение. Проверете идентификатора. *Издателят е предположение по идентификатора. Архитектурата се определя по имената.") };

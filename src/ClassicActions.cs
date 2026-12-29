@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
@@ -294,8 +294,8 @@ namespace OrclWAMP
                 AppSettings.Set("LastPackage",Path.Combine(dir,Program.ManifestFileName));
                 status.Text=dir;protect.IsChecked=false;Protection();
                 if(closeRequested)return;
-                var result=new Window{Title=L("Package created","Създаден пакет"),Width=720,Height=440};
-                var panel=new DockPanel();result.Content=panel;
+                var result=new ClassicDialog{Title=L("Package created","Създаден пакет"),Width=720,Height=440};
+                var panel=new DockPanel();result.Content=panel; var banner=ClassicDialog.Heading(result.Title); DockPanel.SetDock(banner,Dock.Top); panel.Children.Add(banner);
                 var open=ActionButton(L("Open folder","Отвори папката"),()=>Ui.Open(dir),true);DockPanel.SetDock(open,Dock.Bottom);panel.Children.Add(open);
                 panel.Children.Add(new TextBox{IsReadOnly=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                     Text=dir+Environment.NewLine+string.Join(Environment.NewLine,log)});

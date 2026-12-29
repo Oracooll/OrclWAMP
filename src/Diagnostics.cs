@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -13,7 +13,7 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class Diagnostics : Window
+    internal sealed class Diagnostics : ClassicDialog
     {
         [DataContract]
         internal sealed class Field
@@ -102,10 +102,13 @@ namespace OrclWAMP
                     }
                 }
             }
-            Open(this,new Window{Title=L("Activity","История"),Width=800,Height=510,
-                Content=new TextBox{Text=entries.Count==0?L("No activity yet.","Все още няма записи."):
+            var history=new DockPanel{Margin=new Thickness(10)};
+            var title=L("Activity","История");
+            var banner=Heading(title);DockPanel.SetDock(banner,Dock.Top);history.Children.Add(banner);
+            history.Children.Add(new TextBox{Text=entries.Count==0?L("No activity yet.","Все още няма записи."):
                     string.Join(Environment.NewLine,entries.OrderByDescending(x=>x,StringComparer.Ordinal).Take(300)),
-                    IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap,Padding=new Thickness(14)}});
+                    IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,TextWrapping=TextWrapping.Wrap,Padding=new Thickness(8)});
+            Open(this,new ClassicDialog{Title=title,Width=800,Height=510,Content=history});
         }
         readonly CancellationTokenSource stop=new CancellationTokenSource();
         readonly TextBlock report=LabelText(""),message=LabelText("");
@@ -113,10 +116,10 @@ namespace OrclWAMP
         void Refresh()=>report.Text=string.Join("\n",values.Select(f=>f.Check+"    ·    "+f.Result));
         public Diagnostics()
         {
-            Width=790;Height=690;Background=CanvasColor;Title=L("Diagnostics & help","Диагностика и помощ");
-            var panel=new StackPanel{Margin=new Thickness(25)};
+            Width=790;Height=505;Background=CanvasColor;Title=L("Diagnostics & help","Диагностика и помощ");
+            var panel=new StackPanel{Margin=new Thickness(10)};
             Content=new ScrollViewer{Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-            panel.Children.Add(LabelText(Title,28,true));
+            panel.Children.Add(Heading(Title));
             panel.Children.Add(report);Refresh();
             var bar=new WrapPanel();
             void Command(string name,Func<Task> run){
@@ -153,8 +156,8 @@ namespace OrclWAMP
                   "2   Защита шифрова отделно копие. Пази паролата. Архивите на папки не са шифровани."),
                 L("3   Open a trusted package with Ctrl+O on the destination PC. Review the dry run before installing.",
                   "3   На новия компютър отвори доверен пакет с Ctrl+O. Провери плана преди инсталиране."),
-                L("4   Ctrl+U opens updates. Use Preferences to enable the expert scanner and edit migration profiles.",
-                  "4   Ctrl+U отваря обновленията. За работа с профили включи експертния скенер от Предпочитания.")})
+                L("4   Ctrl+U opens updates. Use Ctrl+S in the scanner to save a migration profile.",
+                  "4   Ctrl+U отваря обновленията. С Ctrl+S в скенера запази профил за миграция.")})
                 panel.Children.Add(LabelText(item));
             Closed+=(s,e)=>stop.Cancel();
         }

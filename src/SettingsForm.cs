@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -12,7 +12,7 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class SettingsForm : Window, Forms.IWin32Window, IDisposable
+    internal sealed class SettingsForm : ClassicDialog, Forms.IWin32Window, IDisposable
     {
         readonly SettingsPack _pack;
         readonly string _dir;
@@ -90,9 +90,9 @@ namespace OrclWAMP
         {
             Title = title; Width = 990; Height = 720; MinWidth = 640; MinHeight = 530;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = CanvasColor;
-            var root = new DockPanel { Margin = new Thickness(18) };
+            var root = new DockPanel { Margin = new Thickness(10) };
             Content = root;
-            var header = LabelText(title,23,true); DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
+            var header = Heading(title); DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
             var info = LabelText(hint); DockPanel.SetDock(info,Dock.Top); root.Children.Add(info);
             var bottom = new WrapPanel(); DockPanel.SetDock(bottom,Dock.Bottom); root.Children.Add(bottom);
             DockPanel.SetDock(_status,Dock.Bottom); root.Children.Add(_status);
@@ -105,10 +105,10 @@ namespace OrclWAMP
         {
             var panel = new StackPanel();
             var cb = new CheckBox { Content = T(d.Name) + (blocked ? "   ·   " + T("Needs a password-protected package") : ""),
-                Tag = d, IsChecked = selected && !blocked, IsEnabled = !blocked, Foreground = Ink, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6) };
+                Tag = d, IsChecked = selected && !blocked, IsEnabled = !blocked, Foreground = Ink, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6) };
             choices.Add(cb); panel.Children.Add(cb);
             panel.Children.Add(LabelText(T(d.Description),14));
-            counts[d.Id] = LabelText(count,13,true,Theme.IsDark ? "8DBAFF" : "1654A0");
+            counts[d.Id] = LabelText(count,13,true); counts[d.Id].Foreground=Colors.Busy;
             panel.Children.Add(counts[d.Id]);
             rows.Children.Add(new Border { Background = Paper, Margin = new Thickness(0,3,7,3), Padding = new Thickness(9), Child = panel });
         }

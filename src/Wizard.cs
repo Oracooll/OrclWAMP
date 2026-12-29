@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -10,7 +10,7 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class Wizard : Window, System.Windows.Forms.IWin32Window
+    internal sealed class Wizard : ClassicDialog, System.Windows.Forms.IWin32Window
     {
         readonly string[] steps={L("Applications","Приложения"),L("Windows preferences","Настройки на Windows"),
             L("App preferences","Настройки на приложенията"),L("Personal folders","Лични папки"),
@@ -52,9 +52,9 @@ namespace OrclWAMP
         public Wizard(bool scan):this(){if(scan)Loaded+=(s,e)=>Scan();}
         public Wizard()
         {
-            Width=850;Height=690;MinWidth=560;MinHeight=420;
+            Width=850;Height=535;MinWidth=560;MinHeight=420;
             Title=L("Migration assistant","Помощник за миграция");Background=CanvasColor;
-            var layout=new DockPanel{Margin=new Thickness(24)};
+            var layout=new DockPanel{Margin=new Thickness(10)};
             var footer=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
             back=ActionButton(L("Back","Назад"),()=>{step--;Draw();});
             next=ActionButton("",Advance,true);
@@ -75,7 +75,7 @@ namespace OrclWAMP
         CheckBox Option(string name,bool value,Action<bool> change)
         {
             var c=new CheckBox{Content=new TextBlock{Text=name,TextWrapping=TextWrapping.Wrap},Foreground=Ink,
-                IsChecked=value,FontSize=15,Margin=new Thickness(7)};
+                IsChecked=value,FontSize = 12,Margin=new Thickness(7)};
             c.Click+=(s,e)=>change(c.IsChecked==true);Add(c);return c;
         }
         static void Set(HashSet<string> set,string id,bool add){if(add)set.Add(id);else set.Remove(id);}
@@ -151,7 +151,7 @@ namespace OrclWAMP
             next.ToolTip=next.Content;
             status.Text="";
             Note(L("MIGRATION","МИГРАЦИЯ")+"     /     0"+(step+1)+"   ·   07");
-            Add(LabelText(steps[step],29,true));
+            Add(Heading(steps[step]));
             if(step==0)
             {
                 Note(L("Start with a scan or continue with settings and files only.","Сканирай или продължи само с настройки и файлове."));

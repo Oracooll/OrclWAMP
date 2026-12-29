@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -8,9 +8,9 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class BackupWindow : Window
+    internal sealed class BackupWindow : ClassicDialog
     {
-        readonly StackPanel page = new StackPanel { Margin = new Thickness(22) };
+        readonly StackPanel page = new StackPanel { Margin = new Thickness(10) };
         readonly TextBlock status = LabelText("");
         readonly TextBox source = PathBox("SnapshotInput"), destination = PathBox("SnapshotOutput");
         readonly ComboBox frequency = Choices(new[] { L("Daily", "Всеки ден"), L("Weekly", "Всяка седмица"), L("Monthly on day 1", "На първо число") }, "SnapshotFrequency", 0);
@@ -27,10 +27,10 @@ namespace OrclWAMP
         public BackupWindow()
         {
             Title = L("Incremental backups", "Инкрементални архиви");
-            Width = 805; Height = 745; MinWidth = 480; MinHeight = 440;
+            Width = 805; Height = 555; MinWidth = 480; MinHeight = 440;
             Background = CanvasColor;
             Content = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            page.Children.Add(LabelText(Title, 25, true));
+            page.Children.Add(Heading(Title));
             page.Children.Add(LabelText(L("Back up a folder to a separate drive or network share. Snapshots are unencrypted. Use a private destination. Only new content is copied.",
                 "Архивирайте папка на друг диск или в мрежов ресурс. Архивите не са шифровани. Изберете защитена папка. Копира се само ново съдържание.")));
             AddFolder(L("Source", "Източник"), source);

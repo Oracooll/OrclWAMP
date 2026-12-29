@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using Forms = System.Windows.Forms;
@@ -19,8 +19,8 @@ namespace OrclWAMP
 
         sealed class Entry : Grid
         {
-            readonly PasswordBox secret = new PasswordBox { Padding = new Thickness(7), FontSize = 16 };
-            readonly TextBox plain = new TextBox { Padding = new Thickness(7), FontSize = 16, IsUndoEnabled = false, Visibility = Visibility.Collapsed };
+            readonly PasswordBox secret = new PasswordBox { Padding = new Thickness(7), FontSize = 12 };
+            readonly TextBox plain = new TextBox { Padding = new Thickness(7), FontSize = 12, IsUndoEnabled = false, Visibility = Visibility.Collapsed };
             public Entry(string label)
             {
                 Margin = new Thickness(6);
@@ -42,22 +42,22 @@ namespace OrclWAMP
 
         public static string Ask(Forms.IWin32Window owner, string prompt, bool confirm)
         {
-            var dialog = new Window { Title = Program.AppName + "   /   " + T("Password"), Width = 580, Height = confirm ? 470 : 355,
+            var dialog = new ClassicDialog { Title = Program.AppName + "   /   " + T("Password"), Width = 580, Height = confirm ? 470 : 355,
                 MinWidth = 390, MinHeight = 260, Background = CanvasColor, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
             if (owner is Window w) dialog.Owner = w;
             else if (owner != null) new WindowInteropHelper(dialog).Owner = owner.Handle;
-            var body = new StackPanel { Margin = new Thickness(20) };
-            dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var body = new StackPanel { Margin = new Thickness(10) };
+            body.Children.Add(ClassicDialog.Heading(T("Password"))); dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             body.Children.Add(LabelText(prompt));
             var first = new Entry(T("Password"));
             var second = new Entry(T("Type it again:"));
             body.Children.Add(first);
             if (confirm) { body.Children.Add(LabelText(T("Type it again:"))); body.Children.Add(second); }
-            var show = new CheckBox { Content = T("Show password"), Foreground = Ink, FontSize = 14, Margin = new Thickness(6) };
+            var show = new CheckBox { Content = T("Show password"), Foreground = Ink, FontSize = 12, Margin = new Thickness(6) };
             show.Checked += (s,e) => { first.Reveal(true); second.Reveal(true); };
             show.Unchecked += (s,e) => { first.Reveal(false); second.Reveal(false); };
             body.Children.Add(show);
-            var error = LabelText("",14,false,Theme.IsDark ? "FFA0A0" : "AB2424");
+            var error = LabelText(""); error.Foreground=ClassicDialog.Colors.Error;
             body.Children.Add(error);
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
             body.Children.Add(buttons);

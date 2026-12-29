@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 
@@ -7,21 +7,21 @@ namespace OrclWAMP
     internal sealed partial class ClassicWindow
     {
         // Embedded constant templates use WPF control behaviour and keyboard handling.
-        const string Styles = @"
+        internal const string Styles = @"
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
                     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
   <Style TargetType='CheckBox'>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='CheckBox'>
-          <StackPanel Orientation='Horizontal' Background='Transparent'>
+          <DockPanel Background='Transparent'>
             <Border Name='square' BorderBrush='#949494' BorderThickness='1' Width='13' Height='13'
                     Background='#FAFAFA' CornerRadius='2.5'>
               <Path Name='check' Visibility='Collapsed' Data='M 2 5 L 4.5 8 L 9 2'
                     Stroke='White' StrokeThickness='1.3' StrokeLineJoin='Round'/>
             </Border>
             <ContentPresenter VerticalAlignment='Center' Margin='5,0,0,0'/>
-          </StackPanel>
+          </DockPanel>
           <ControlTemplate.Triggers>
             <Trigger Property='IsChecked' Value='True'>
               <Setter TargetName='square' Property='Background' Value='#0067C0'/>
@@ -51,7 +51,7 @@ namespace OrclWAMP
       <Popup Name='PART_Popup' Placement='Bottom' IsOpen='{TemplateBinding IsDropDownOpen}' AllowsTransparency='True'>
         <Border Background='{DynamicResource Field}' BorderBrush='#999999' BorderThickness='1'
                 MinWidth='{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}'>
-          <ItemsPresenter/>
+          <ScrollViewer MaxHeight='260' VerticalScrollBarVisibility='Auto'><ItemsPresenter/></ScrollViewer>
         </Border>
       </Popup>
     </Grid>

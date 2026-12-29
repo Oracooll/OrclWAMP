@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,15 +10,15 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class ScheduleDialog : Window, Forms.IWin32Window, IDisposable
+    internal sealed class ScheduleDialog : ClassicDialog, Forms.IWin32Window, IDisposable
     {
-        readonly CheckBox _on = new CheckBox { Content = T("Update apps automatically once a week"), Foreground = Ink, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6,14,6,6) };
-        readonly CheckBox _runtimes = new CheckBox { Content = T("Also update runtimes (Visual C++, .NET, Windows App Runtime…)"), Foreground = Ink, FontSize = 14, Margin = new Thickness(6,8,6,12) };
-        readonly ComboBox _day = new ComboBox { Width = 152, Padding = new Thickness(6), FontSize = 14 };
-        readonly ComboBox _hour = new ComboBox { Width = 68, Padding = new Thickness(6), FontSize = 14 };
-        readonly ComboBox _minute = new ComboBox { Width = 68, Padding = new Thickness(6), FontSize = 14 };
+        readonly CheckBox _on = new CheckBox { Content = T("Update apps automatically once a week"), Foreground = Ink, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6,14,6,6) };
+        readonly CheckBox _runtimes = new CheckBox { Content = T("Also update runtimes (Visual C++, .NET, Windows App Runtime…)"), Foreground = Ink, FontSize = 12, Margin = new Thickness(6,8,6,12) };
+        readonly ComboBox _day = new ComboBox { Width = 152, Padding = new Thickness(6), FontSize = 12 };
+        readonly ComboBox _hour = new ComboBox { Width = 68, Padding = new Thickness(6), FontSize = 12 };
+        readonly ComboBox _minute = new ComboBox { Width = 68, Padding = new Thickness(6), FontSize = 12 };
         readonly TextBlock _state = LabelText("");
-        readonly TextBlock _error = LabelText("",14,false,Theme.IsDark ? "FFA0A0" : "AB2424");
+        readonly TextBlock _error = new TextBlock{Foreground=Colors.Error,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(4)};
         readonly Button _save, _runNow;
         UpdateSchedule _current;
         bool _readFailed, _blocked, _busy, _stateOk = true, _runtimesKnown, _runtimesLoaded;
@@ -33,7 +33,7 @@ namespace OrclWAMP
         public ScheduleDialog()
         {
             Title = Program.AppName + "   /   " + T("Weekly app updates");
-            Width = 710; Height = 580; MinWidth = 510; MinHeight = 390;
+            Width = 710; Height = 465; MinWidth = 510; MinHeight = 390;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
             Background = CanvasColor;
             var rules = AppUpdater.LoadRules();
@@ -43,13 +43,13 @@ namespace OrclWAMP
             for (int i = 0; i < 7; i++) _day.Items.Add(culture.DateTimeFormat.GetDayName(DayAt(i)));
             for (int i = 0; i < 24; i++) _hour.Items.Add(i.ToString("00"));
             for (int i = 0; i < 60; i++) _minute.Items.Add(i.ToString("00"));
-            var root = new DockPanel { Margin = new Thickness(18) };
+            var root = new DockPanel { Margin = new Thickness(10) };
             Content = root;
             var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
             DockPanel.SetDock(buttons,Dock.Bottom); root.Children.Add(buttons);
             var body = new StackPanel();
             root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            body.Children.Add(LabelText(T("Weekly app updates"),24,true));
+            body.Children.Add(Heading(T("Weekly app updates")));
             body.Children.Add(_state); body.Children.Add(_on);
             var when = new WrapPanel { Margin = new Thickness(18,6,0,6) };
             when.Children.Add(LabelText(T("Day:"))); when.Children.Add(_day);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -16,7 +16,7 @@ using static OrclWAMP.Lang;
 
 namespace OrclWAMP
 {
-    internal sealed class UpgradeWindow : Window, Forms.IWin32Window, IDisposable
+    internal sealed class UpgradeWindow : ClassicDialog, Forms.IWin32Window, IDisposable
     {
         internal sealed class Item : INotifyPropertyChanged
         {
@@ -48,7 +48,7 @@ namespace OrclWAMP
             }
         }
 
-        readonly ListView list = new ListView { Background = Paper, Foreground = Ink, FontSize = 14, SelectionMode = SelectionMode.Extended };
+        readonly ListView list = new ListView { Background = Paper, Foreground = Ink, FontSize = 12, SelectionMode = SelectionMode.Extended };
         readonly TextBox log = new TextBox { Background = Paper, Foreground = Ink, IsReadOnly = true, Padding = new Thickness(7),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new FontFamily("Consolas") };
         readonly Grid body = new Grid();
@@ -75,10 +75,10 @@ namespace OrclWAMP
             Title = Program.AppName + "   /   " + T("App updates");
             Width = 1140; Height = 740; MinWidth = 720; MinHeight = 510;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = CanvasColor;
-            var root = new DockPanel { Margin = new Thickness(18) };
+            var root = new DockPanel { Margin = new Thickness(10) };
             Content = root;
             void DockIt(UIElement element,Dock direction) { DockPanel.SetDock(element,direction); root.Children.Add(element); }
-            DockIt(LabelText(T("App updates"),26,true),Dock.Top);
+            DockIt(Heading(T("App updates")),Dock.Top);
             DockIt(LabelText(T("Apps on this PC that have a newer version in winget. Tick the ones to update – installers run silently, one after another."),14),Dock.Top);
             var actions = new WrapPanel();
             void Add(Panel p,string name,Action action,bool primary = false)
@@ -108,9 +108,9 @@ namespace OrclWAMP
             void Column(string title,string prop,int width) => view.Columns.Add(new GridViewColumn { Header = T(title), Width = width, DisplayMemberBinding = new Binding(prop) });
             Column("Name","Name",195); Column("Package ID","Id",215); Column("Installed","Installed",95);
             Column("Available","Available",95); Column("Source","Source",85); Column("Weekly update","Weekly",135); Column("Status","Status",210);
-            var style = new Style(typeof(ListViewItem));
+            var style = new Style(typeof(ListViewItem),(Style)FindResource("ClassicRow"));
             style.Setters.Add(new Setter(Control.ForegroundProperty,new Binding("Color")));
-            style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(3,5,3,5)));
+            style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(3,2,3,2)));
             style.Setters.Add(new Setter(Control.ToolTipProperty,new Binding("Status")));
             list.ItemContainerStyle = style;
             var menu = new ContextMenu();
@@ -240,7 +240,7 @@ namespace OrclWAMP
                 foreach(var i in queue)
                 {
                     if (token.IsCancellationRequested) { i.SetStatus(T("Skipped (stopped)"),Ink); continue; }
-                    i.SetStatus(T("Updating…"),Paint(Theme.IsDark ? "8DBAFF" : "1654A0")); list.ScrollIntoView(i);
+                    i.SetStatus(T("Updating…"),Colors.Busy); list.ScrollIntoView(i);
                     status.Text = F("Updating {0} of {1}: {2}",bar.Value + 1,queue.Length,i.Name);
                     Log(i.Name + " (" + i.Id + ") " + i.Installed + " → " + i.Available);
                     var r = await AppUpdater.UpgradeAsync(i.Row,Log,token);
@@ -248,7 +248,7 @@ namespace OrclWAMP
                     var text = i.Outcome == InstallOutcome.AlreadyInstalled ? T("Up to date") : Winget.Describe(r);
                     var good = AppUpdater.IsGood(i.Outcome.Value);
                     if (good) { ok++; i.Selected = false; }
-                    i.SetStatus(text,good ? Paint(Theme.IsDark ? "75DDAC" : "086843") : Paint(Theme.IsDark ? "FFA0A0" : "A42828"));
+                    i.SetStatus(text,good ? Colors.Good : Colors.Error);
                     Log(text); bar.Value++;
                     try
                     {

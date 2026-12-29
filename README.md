@@ -1,16 +1,16 @@
 <img src="assets/logo.png" width="64" align="left" alt="OrclWAMP logo">
 
-# OrclWAMP 1.6.001
+# OrclWAMP 1.6.002
 
 Move applications, selected settings and personal folders to another Windows PC. Keep applications updated and save incremental folder backups from the same portable executable.
 
-[**Download OrclWAMP.exe**](https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.001/OrclWAMP.exe) · [Website](https://oracooll.github.io/OrclWAMP/) · [Български](https://oracooll.github.io/OrclWAMP/#bg) · [Release history](CHANGELOG.md)
+[**Download OrclWAMP.exe**](https://github.com/Oracooll/OrclWAMP/releases/download/v1.6.002/OrclWAMP.exe) · [Website](https://oracooll.github.io/OrclWAMP/) · [Български](https://oracooll.github.io/OrclWAMP/#bg) · [Release history](CHANGELOG.md)
 
 ![Classic WPF scanner in dark mode](docs/Scanner-Dark-en.png)
 
-[Light theme](docs/Scanner-Light-en.png) · [Bulgarian dark theme](docs/Scanner-Dark-bg.png) · [Five review rounds](docs/ClassicReview.md)
+[Light theme](docs/Scanner-Light-en.png) · [Bulgarian dark theme](docs/Scanner-Dark-bg.png) · [Five review rounds](docs/ThemeReview.md)
 
-**New in 1.6.001** — Start in the compact WPF scanner. Use F5 to rescan, Ctrl+F to search and Ctrl+S to save a profile. Open the previous dashboard under **Tools → Dashboard** or run /dashboard.
+**New in 1.6.002** — The secondary windows now share the compact scanner light, dark and system themes. Use F5 to rescan, Ctrl+F to search and Ctrl+S to save a profile. Open the previous dashboard under **Tools → Dashboard** or run /dashboard.
 
 Windows 10 or 11 with .NET Framework 4.8. No separate OrclWAMP installer. App downloads use winget and generally require internet access. Some installers prompt for administrator rights or require a restart.
 

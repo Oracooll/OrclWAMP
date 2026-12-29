@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -8,11 +8,11 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class IntegrityWindow : Window
+    internal sealed class IntegrityWindow : ClassicDialog
     {
         readonly PasswordBox password = new PasswordBox { Margin = new Thickness(6), Padding = new Thickness(8) };
         readonly PasswordBox repeat = new PasswordBox { Margin = new Thickness(6), Padding = new Thickness(8) };
-        readonly StackPanel page = new StackPanel { Margin = new Thickness(18) };
+        readonly StackPanel page = new StackPanel { Margin = new Thickness(10) };
         readonly TextBlock status = LabelText("");
         public IntegrityWindow()
         {
@@ -20,7 +20,7 @@ namespace OrclWAMP
             Width = 620; Height = 535;
             Background = CanvasColor;
             Content = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            page.Children.Add(LabelText(Title, 25, true));
+            page.Children.Add(Heading(Title));
             page.Children.Add(LabelText(L("Encrypt a copy of a migration package. Keep the original in a safe location. The archive password cannot be recovered.",
                 "Шифровайте копие на миграционен пакет. Пазете оригинала на сигурно място. Забравена парола за архива не може да се възстанови.")));
             page.Children.Add(LabelText(L("Password", "Парола"), 14, true));

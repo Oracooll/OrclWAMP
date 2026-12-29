@@ -12,7 +12,7 @@ using System.Windows.Media;
 
 namespace OrclWAMP
 {
-    internal sealed class AppsWindow : Window
+    internal sealed class AppsWindow : ClassicDialog
     {
         internal enum ActionKind { Install, Remove, Reinstall, Update }
         internal sealed class Item
@@ -24,11 +24,11 @@ namespace OrclWAMP
         }
         static string L(string en,string bg) => Lang.IsBg ? bg : en;
         static string HistoryFile => Path.Combine(AppUpdater.LogDir,"manager.log");
-        readonly DockPanel root = new DockPanel { Margin = new Thickness(22) };
-        readonly TextBox query = new TextBox { Width = 235, Padding = new Thickness(6), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0,4,8,4) };
+        readonly DockPanel root = new DockPanel { Margin = new Thickness(9,8,9,6) };
+        readonly TextBox query = new TextBox { Width = 235, Padding = new Thickness(5), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0,4,8,4) };
         readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,7,0,0) };
         readonly DataGrid grid = new DataGrid { IsReadOnly = true, AutoGenerateColumns = false, CanUserAddRows = false,
-            RowHeight = 32, ColumnHeaderHeight = 34, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+            RowHeight = 24, ColumnHeaderHeight = 27,
             HeadersVisibility = DataGridHeadersVisibility.Column, SelectionMode = DataGridSelectionMode.Extended };
         readonly List<Button> actions = new List<Button>();
         readonly Button stop;
@@ -36,19 +36,19 @@ namespace OrclWAMP
         bool installed, busy, mutating, stopAfter;
         CancellationTokenSource cancel;
 
-        static Brush Paint(System.Drawing.Color c) => new SolidColorBrush(Color.FromRgb(c.R,c.G,c.B));
         public AppsWindow()
         {
             Title = L("Application manager","Управление на приложения") + "  ·  OrclWAMP";
             Width = 1070; Height = 680; MinWidth = 610; MinHeight = 480;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            FontFamily = new FontFamily("Segoe UI"); FontSize = 14;
-            Background = Paint(Theme.Back); Foreground = Paint(Theme.Text); Content = root;
-            var header = new TextBlock { Text = L("Applications","Приложения") + "    /    winget", FontSize = 24, FontWeight = FontWeights.SemiBold };
+
+            Content = root;
+            var header = Heading(L("Application manager","Управление на приложения"));
             DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
             var top = Bar(Dock.Top); top.Children.Add(query);
             query.ToolTip = L("Search by name or package ID","Търсене по име или идентификатор");
-            query.KeyDown += (s,e) => { if (e.Key == Key.Enter && !busy) Run(() => LoadList(false)); };
+            System.Windows.Automation.AutomationProperties.SetName(query,query.ToolTip.ToString());
+            query.KeyDown += (s,e) => { if (e.Key == Key.Enter && !busy && !e.IsRepeat) {e.Handled = true; Run(() => LoadList(false));} };
             Add(top,L("Search catalogue","Търси в каталога"),() => LoadList(false));
             Add(top,L("Installed","Инсталирани"),() => LoadList(true));
             Add(top,L("★ Favourites","★ Любими"),() => {
@@ -65,7 +65,9 @@ namespace OrclWAMP
             DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status);
             var bottom = Bar(Dock.Bottom);
             install = Add(bottom,L("Install","Инсталирай"),() => Change(ActionKind.Install));
+            install.FontWeight = FontWeights.Bold;
             upgrade = Add(bottom,L("Update","Обнови"),() => Change(ActionKind.Update));
+            upgrade.FontWeight = FontWeights.Bold;
             reinstall = Add(bottom,L("Reinstall","Преинсталирай"),() => Change(ActionKind.Reinstall));
             remove = Add(bottom,L("Uninstall","Деинсталирай"),() => Change(ActionKind.Remove));
             Add(bottom,L("Details & versions","Детайли и версии"),Details);
@@ -77,14 +79,6 @@ namespace OrclWAMP
             });
             Add(bottom,L("Skip weekly","Пропусни седмично"),() => Rule(true));
             Add(bottom,L("Allow weekly","Разреши седмично"),() => Rule(false));
-            grid.Background = Paint(Theme.Surface); grid.Foreground = Paint(Theme.Text);
-            grid.RowBackground = Paint(Theme.Surface); grid.AlternatingRowBackground = Paint(Theme.HeaderBack);
-            grid.HorizontalGridLinesBrush = Paint(Theme.Border);
-            grid.ColumnHeaderStyle = new Style(typeof(System.Windows.Controls.Primitives.DataGridColumnHeader))
-            {
-                Setters = { new Setter(Control.BackgroundProperty, Paint(Theme.HeaderBack)), new Setter(Control.ForegroundProperty, Paint(Theme.Text)),
-                    new Setter(Control.PaddingProperty,new Thickness(5)) }
-            };
             Column("Name", L("Application","Приложение"),3);
             Column("Id", L("Package ID","Идентификатор"),3);
             Column("Version",Lang.T("Version"),1.4);
@@ -100,12 +94,12 @@ namespace OrclWAMP
             Header = label, Binding = new Binding(prop), Width = new DataGridLength(weight,DataGridLengthUnitType.Star), MinWidth = 96 });
         WrapPanel Bar(Dock dock)
         {
-            var bar = new WrapPanel { Margin = new Thickness(0,8,0,8) };
+            var bar = new WrapPanel { Margin = new Thickness(0,2,0,4) };
             DockPanel.SetDock(bar,dock); root.Children.Add(bar); return bar;
         }
         Button Add(Panel bar,string label,Func<Task> work,bool isStop = false)
         {
-            var b = new Button { Content = label, Padding = new Thickness(10,6,10,6), Margin = new Thickness(0,4,7,4) };
+            var b = new Button { Content = label, Padding = new Thickness(10,7,10,7) };
             b.Click += (s,e) => { if (isStop) Stop(); else Run(work); };
             bar.Children.Add(b);
             if (!isStop) actions.Add(b);
@@ -172,9 +166,13 @@ namespace OrclWAMP
         }
         void ShowText(string heading,string text)
         {
-            new Window { Owner = this, Title = heading, Width = 760, Height = 520, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Content = new TextBox { IsReadOnly = true, Text = text, Padding = new Thickness(14), FontFamily = new FontFamily("Consolas"),
-                    FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } }.ShowDialog();
+            var panel = new DockPanel { Margin = new Thickness(9,8,9,6) };
+            var header = Heading(heading);
+            DockPanel.SetDock(header,Dock.Top); panel.Children.Add(header);
+            panel.Children.Add(new TextBox { IsReadOnly = true, Text = text, Padding = new Thickness(8), FontFamily = new FontFamily("Consolas"),
+                FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+            new ClassicDialog { Owner = this, Title = heading, Width = 760, Height = 520, Content = panel,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog();
         }
         async Task Details()
         {
@@ -209,8 +207,9 @@ namespace OrclWAMP
             var label = (action == ActionKind.Remove ? remove : action == ActionKind.Reinstall ? reinstall : action == ActionKind.Update ? upgrade : install).Content.ToString();
             var warning = action == ActionKind.Remove ? L("Application data may be removed.","Възможно е да бъдат изтрити данни.") :
                 L("Proceed and accept the package agreements?","Продължавате ли с приемане на условията на пакетите?");
-            var review = new Window { Owner = this, Title = label, Width = 640, Height = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            var box = new DockPanel { Margin = new Thickness(16) };
+            var review = new ClassicDialog { Owner = this, Title = label, Width = 640, Height = 420, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            var box = new DockPanel { Margin = new Thickness(10) };
+            var heading = Heading(label); DockPanel.SetDock(heading,Dock.Top); box.Children.Add(heading);
             var title = new TextBlock { Text = label + "  (" + items.Length + ")\n" + warning, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,10) };
             DockPanel.SetDock(title,Dock.Top); box.Children.Add(title);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,12,0,0) };

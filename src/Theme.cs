@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -139,9 +139,9 @@ namespace OrclWAMP
                     }
                     else
                     {
-                        b.FlatStyle = FlatStyle.Standard;
-                        b.BackColor = SystemColors.Control; b.ForeColor = SystemColors.ControlText;
-                        b.UseVisualStyleBackColor = true;
+                        b.FlatStyle = FlatStyle.Flat;
+                        b.BackColor = Color.FromArgb(248,248,248); b.ForeColor = Text;
+                        b.FlatAppearance.BorderColor = Color.FromArgb(197,197,197);
                     }
                     break;
                 case ToolStrip ts:
@@ -187,13 +187,17 @@ namespace OrclWAMP
 
         public static void ApplyTitleBar(Form f)
         {
-            if (!f.IsHandleCreated) return;
+            if (f.IsHandleCreated) ApplyTitleBar(f.Handle);
+        }
+        internal static void ApplyTitleBar(IntPtr handle)
+        {
+            if(handle==IntPtr.Zero)return;
             try
             {
                 int on = IsDark ? 1 : 0;
-                if (DwmSetWindowAttribute(f.Handle, 20, ref on, 4) != 0)   // Windows 10 20H1+ / 11
-                    DwmSetWindowAttribute(f.Handle, 19, ref on, 4);       // Windows 10 1809–1909
-                SetWindowPos(f.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020); // redraw frame
+                if (DwmSetWindowAttribute(handle, 20, ref on, 4) != 0)   // Windows 10 20H1+ / 11
+                    DwmSetWindowAttribute(handle, 19, ref on, 4);       // Windows 10 1809–1909
+                SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0020); // redraw frame
             }
             catch { }
         }

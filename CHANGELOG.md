@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.002
+- Share the scanner palette and compact controls across WPF windows, including migration, restore, updates, backups and diagnostics.
+- The bilingual website now switches the entire screenshot gallery between light and dark.
+- [Five review rounds](docs/ThemeReview.md)
+
 ## 1.6.001
 - Open directly into a compact WPF scanner with the 1.4.002 layout. Filter and select packages, manage settings, create a package or transfer selections to the migration assistant.
 - Light, dark and system themes, English and Bulgarian. Access the previous overview via Tools or /dashboard.

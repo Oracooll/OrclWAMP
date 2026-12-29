@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -43,7 +43,7 @@ namespace OrclWAMP
         }
     }
 
-    internal sealed class RestorePreview : Window
+    internal sealed class RestorePreview : ClassicDialog
     {
         public RestorePreview(Manifest manifest, List<PackageRef> queue, bool pinned, bool reboot)
         {
@@ -51,10 +51,10 @@ namespace OrclWAMP
             Width = 830; Height = 580; MinWidth = 480; MinHeight = 340;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = CanvasColor;
-            var panel = new DockPanel { Margin = new Thickness(18) };
+            var panel = new DockPanel { Margin = new Thickness(10) };
             Content = panel;
             void Header(UIElement element) { DockPanel.SetDock(element, Dock.Top); panel.Children.Add(element); }
-            Header(LabelText(Title, 24, true));
+            Header(Heading(Title));
             Header(LabelText(L("Selected apps", "Избрани приложения") + "   " + queue.Count + " / " + manifest.Packages.Count
                 + "     ·     " + L("Manual", "Ръчно") + "   " + manifest.ManualApps.Count
                 + "     ·     " + L("Restart", "Рестартиране") + "   " + Lang.T(reboot ? "Yes" : "No")));

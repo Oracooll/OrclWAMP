@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -12,7 +12,7 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class AppConfigsForm : Window, Forms.IWin32Window, IDisposable
+    internal sealed class AppConfigsForm : ClassicDialog, Forms.IWin32Window, IDisposable
     {
         readonly AppConfigPack _pack;
         readonly string _dir;
@@ -70,9 +70,9 @@ namespace OrclWAMP
             Title = title; Width = 940; Height = 680; MinWidth = 540; MinHeight = 440;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = CanvasColor;
-            var root = new DockPanel { Margin = new Thickness(18) };
+            var root = new DockPanel { Margin = new Thickness(10) };
             Content = root;
-            var header = LabelText(title,23,true); DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
+            var header = Heading(title); DockPanel.SetDock(header,Dock.Top); root.Children.Add(header);
             var info = LabelText(hint); DockPanel.SetDock(info,Dock.Top); root.Children.Add(info);
             var bottom = new WrapPanel(); DockPanel.SetDock(bottom,Dock.Bottom); root.Children.Add(bottom);
             if (_pack != null)
@@ -87,7 +87,7 @@ namespace OrclWAMP
         {
             var panel = new StackPanel();
             var cb = new CheckBox { Content = T(d.Name) + (d.Sensitive ? "   ·   " + T("Needs a password-protected package") : ""),
-                Tag = d.Id, IsChecked = selected, IsEnabled = !blocked, Foreground = Ink, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6) };
+                Tag = d.Id, IsChecked = selected, IsEnabled = !blocked, Foreground = Ink, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(6) };
             choices.Add(cb); panel.Children.Add(cb);
             panel.Children.Add(LabelText(T(d.Description) + (string.IsNullOrEmpty(d.Note) ? "" : "   ·   " + T(d.Note)),14));
             var paths = d.Paths.Where((p,i) => data == null || data.Entries.Any(e => e.Index == i)).Select(p => "%" + p.Token + "%\\" + p.Rel);

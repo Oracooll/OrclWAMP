@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -54,10 +54,10 @@ namespace OrclWAMP
             top.Children.Add(info);
             Column("App","Name",235); Column("Version","Version",110); Column("Publisher","Publisher",155);
             Column("Download link","Link",165); Column("Status","Status",390);
-            var style = new Style(typeof(ListViewItem));
+            var style = new Style(typeof(ListViewItem),(Style)FindResource("ClassicRow"));
             style.Setters.Add(new Setter(Control.ForegroundProperty,new Binding("TextColor")));
             style.Setters.Add(new Setter(Control.ToolTipProperty,new Binding("Hint")));
-            style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(3,5,3,5)));
+            style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(3,2,3,2)));
             list.ItemContainerStyle = style;
             foreach(var app in apps.OrderBy(x => x.Name,StringComparer.CurrentCultureIgnoreCase))
             {
@@ -253,12 +253,12 @@ namespace OrclWAMP
 
         string Prompt(string title,string text,string value)
         {
-            var dialog = new Window { Title = title, Owner = this, Width = 640, Height = 260,
+            var dialog = new ClassicDialog { Title = title, Owner = this, Width = 640, Height = 260,
                 MinWidth = 390, MinHeight = 210, Background = CanvasColor, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            var body = new StackPanel { Margin = new Thickness(18) };
-            dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var body = new StackPanel { Margin = new Thickness(10) };
+            body.Children.Add(Heading(title)); dialog.Content = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             body.Children.Add(LabelText(text));
-            var field = new TextBox { Text = value, Padding = new Thickness(6), FontSize = 14, Margin = new Thickness(6) };
+            var field = new TextBox { Text = value, Padding = new Thickness(6), FontSize = 12, Margin = new Thickness(6) };
             body.Children.Add(field);
             var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
             body.Children.Add(actions);

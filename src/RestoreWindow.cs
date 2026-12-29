@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,7 +12,7 @@ namespace OrclWAMP
 {
     // Interactive migration. The classic engine remains available for elevation, repair,
     // combined reports, restart and unattended workflows.
-    internal sealed class RestoreWindow : Window, System.Windows.Forms.IWin32Window
+    internal sealed class RestoreWindow : ClassicDialog, System.Windows.Forms.IWin32Window
     {
         IntPtr System.Windows.Forms.IWin32Window.Handle => new System.Windows.Interop.WindowInteropHelper(this).Handle;
         sealed class Row
@@ -45,11 +45,11 @@ namespace OrclWAMP
             Width = 990; Height = 735; MinWidth = 680; MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = CanvasColor;
-            var root = new DockPanel { Margin = new Thickness(22) };
+            var root = new DockPanel { Margin = new Thickness(10) };
             Content = root;
             var header = new StackPanel();
             DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
-            header.Children.Add(LabelText(L("Restore from ", "Възстановяване от ") + m.SourceComputer, 26, true));
+            header.Children.Add(Heading(L("Restore from ", "Възстановяване от ") + m.SourceComputer));
             header.Children.Add(LabelText(m.Packages.Count + L(" apps     ·     ", " приложения     ·     ") +
                 m.ManualApps.Count + L(" manual     ·     ", " ръчни     ·     ") +
                 (m.Indexed ? "OrclWAMP " + m.CreatorVersion + "     ·     SHA-256 ✓" : L("No checksums", "Без контролни суми")), 15));
@@ -63,7 +63,7 @@ namespace OrclWAMP
             controls.Children.Add(ActionButton(L("None", "Нито едно"), () => Select(r => false)));
             controls.Children.Add(ActionButton(L("Failed", "Неуспешни"), () => Select(r => r.Failed)));
             pin = new CheckBox { Content = L("Exact versions", "Точни версии"), IsChecked = m.PinVersions,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12), Foreground = Ink, FontSize = 15 };
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12), Foreground = Ink, FontSize = 12 };
             controls.Children.Add(pin);
             controls.Children.Add(ActionButton(L("Dry run", "Пробен преглед"), () => Open(this,
                 new RestorePreview(manifest, Selected().Select(r => r.Package).ToList(), pin.IsChecked == true, false))));

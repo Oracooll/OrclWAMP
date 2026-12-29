@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +13,7 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal sealed class FilesForm : Window, Forms.IWin32Window, IDisposable
+    internal sealed class FilesForm : ClassicDialog, Forms.IWin32Window, IDisposable
     {
         sealed class Row
         {
@@ -46,9 +46,9 @@ namespace OrclWAMP
         {
             Width=930;Height=690;MinWidth=590;MinHeight=460;Background=CanvasColor;
             WindowStartupLocation=WindowStartupLocation.CenterOwner;Title=name;
-            var root=new DockPanel{Margin=new Thickness(22)};Content=root;
+            var root=new DockPanel{Margin=new Thickness(10)};Content=root;
             void Dock(UIElement el,Dock side){DockPanel.SetDock(el,side);root.Children.Add(el);}
-            Dock(LabelText(name,24,true),System.Windows.Controls.Dock.Top);
+            Dock(Heading(name),System.Windows.Controls.Dock.Top);
             var bottom=new DockPanel();
             stop=ActionButton(T("Stop"),()=>job?.Cancel());stop.IsEnabled=false;
             DockPanel.SetDock(stop,System.Windows.Controls.Dock.Right);
@@ -92,7 +92,7 @@ namespace OrclWAMP
         void Add(FolderData f,bool selected)
         {
             var r=new Row{Folder=f,Panel=new StackPanel(),Check=new CheckBox{Content=f.DisplayName,IsChecked=selected,Foreground=Ink,
-                FontSize=16,Margin=new Thickness(6)},Info=LabelText("",13)};
+                FontSize = 12,Margin=new Thickness(6)},Info=LabelText("",13)};
             r.Target=pack==null?f.SourcePath:PersonalFiles.DefaultTarget(f,pack.SourceComputer);
             r.Check.Click+=(s,e)=>Total();
             var line=new WrapPanel();line.Children.Add(r.Check);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -77,7 +77,7 @@ namespace OrclWAMP
             table.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Space){MarkSelected();e.Handled=true;}};
             table.MouseDoubleClick+=(s,e)=>{if(e.OriginalSource is TextBlock label && label.DataContext is Row r)r.Selected=!r.Selected;};
             KeyDown+=Shortcut;
-            Loaded+=(s,e)=>{Theme.Changed+=ThemeChanged;if(autoScan)Scan();};
+            Loaded+=(s,e)=>{Theme.Changed+=ThemeChanged;Theme.ApplyTitleBar(Handle);if(autoScan)Scan();};
             Closing+=(s,e)=>{if(job!=null){closeRequested=true;job.Cancel();e.Cancel=true;}};
             Closed+=(s,e)=>{
                 Theme.Changed-=ThemeChanged;
@@ -92,7 +92,7 @@ namespace OrclWAMP
                 ["ClassicWidth"]=((int)ActualWidth).ToString(),["ClassicHeight"]=((int)ActualHeight).ToString(),
                 ["ClassicGrid"]=string.Join(",",table.Columns.Take(4).Select(c=>(int)c.ActualWidth))});
         }
-        void ThemeChanged()=>Dispatcher.BeginInvoke(new Action(()=>{if(IsLoaded)PaintWindow();}));
+        void ThemeChanged()=>Dispatcher.BeginInvoke(new Action(()=>{if(IsLoaded){Theme.ApplyTitleBar(Handle);PaintWindow();}}));
         void Safe(Action a){try{a();}catch(Exception ex){MessageBox.Show(this,ex.Message,Title);}}
         void Shortcut(object s,KeyEventArgs e)
         {

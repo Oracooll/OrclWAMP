@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -14,9 +14,9 @@ using static OrclWAMP.Desktop;
 
 namespace OrclWAMP
 {
-    internal abstract class PackagePicker : Window, Forms.IWin32Window, IDisposable
+    internal abstract class PackagePicker : ClassicDialog, Forms.IWin32Window, IDisposable
     {
-        protected readonly ListView list = new ListView { FontSize = 14, Background = Paper, Foreground = Ink, SelectionMode = SelectionMode.Extended };
+        protected readonly ListView list = new ListView { FontSize = 12, Background = Paper, Foreground = Ink, SelectionMode = SelectionMode.Extended };
         protected readonly TextBlock status = LabelText("",14);
         protected readonly WrapPanel buttons = new WrapPanel();
         protected readonly StackPanel top = new StackPanel();
@@ -33,10 +33,10 @@ namespace OrclWAMP
         {
             Title = title; Width = width; Height = height; MinWidth = 640; MinHeight = 450;
             WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = CanvasColor;
-            var panel = new DockPanel { Margin = new Thickness(18) };
+            var panel = new DockPanel { Margin = new Thickness(10) };
             Content = panel;
             DockPanel.SetDock(top,Dock.Top); panel.Children.Add(top);
-            top.Children.Add(LabelText(title,23,true));
+            top.Children.Add(Heading(title));
             DockPanel.SetDock(buttons,Dock.Bottom); panel.Children.Add(buttons);
             DockPanel.SetDock(status,Dock.Bottom); panel.Children.Add(status);
             panel.Children.Add(list); list.View = view;
@@ -81,7 +81,7 @@ namespace OrclWAMP
             public AppEntry ToEntry() => new AppEntry { Name = Name, Id = Id, Version = Version, Source = Source,
                 Category = Source.Equals("msstore",StringComparison.OrdinalIgnoreCase) ? AppCategory.Store : AppCategory.Winget };
         }
-        readonly TextBox query = new TextBox { Width = 340, Padding = new Thickness(7), FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
+        readonly TextBox query = new TextBox { Width = 340, Padding = new Thickness(7), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         readonly Button search,add;
         CancellationTokenSource active;
         public List<AppEntry> Result { get; } = new List<AppEntry>();
