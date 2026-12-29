@@ -1,16 +1,13 @@
-# OrclWAMP 1.6.000
+# OrclWAMP 1.6.001 · Classic WPF
 
-Download **OrclWAMP.exe** below and run it on Windows 10 or 11 with .NET Framework 4.8. No installer is needed. Use **Preferences** to switch between English and Bulgarian.
+Download **OrclWAMP.exe** for Windows 10 or 11 with .NET Framework 4.8. The app opens directly into the WPF scanner unless there is a migration package alongside the executable.
 
-* Scan this PC, load a profile or create a package in seven steps. Review your selection before writing.
-* Use the WPF app manager to search winget, update, reinstall or remove selected packages. Set weekly exclusions and review activity.
-* Restore apps, selected Windows preferences, app configurations and personal folders. Preview installation, pause between apps and resume an interrupted queue.
-* New packages carry a SHA-256 index. **Protection** creates a separate encrypted .owa copy. Keep the original in a private location. Checksums alone cannot establish trust.
-* Save incremental folder snapshots manually or on a schedule. Compare versions and extract files to a separate folder. **Snapshots are unencrypted.**
-* Export local diagnostic reports as JSON, HTML, CSV or ZIP.
+- The compact 1.4-style layout returns with a searchable app table, visible selection controls, package settings, theme and language switches.
+- Create a package directly or carry your choices into the seven-step assistant. Use Advanced during restore for administrator and restart options.
+- Application management, updates, backups and diagnostics are available from the toolbar. Tools opens package protection, the 1.6.000 dashboard and the legacy scanner.
+- Ctrl+F searches, F5 rescans, Ctrl+S saves a profile, Ctrl+N opens the assistant, Ctrl+O restores and Ctrl+U opens updates.
+- The previous dashboard remains available via /dashboard. The Windows Forms compatibility paths remain available.
 
-The WPF interface retains classic Windows Forms paths for the expert scanner, advanced restore, elevation, unattended work and tray integration. Existing packages without a checksum index still open. Use trusted sources and keep a separate backup before migration.
+**На български** · Новият начален екран връща компактната подредба на 1.4.002 с WPF. Изберете BG горе вдясно. За предишното табло изберете Инструменти → Общ преглед. Чувствителните записи се защитават с парола. За шифровано копие на целия пакет изберете Инструменти → Защита на пакета.
 
-Изтеглете **OrclWAMP.exe**. От **Preferences** изберете **Български** и рестартирайте програмата. Помощникът за миграция, обновленията, защитата на пакети и архивите са достъпни от началния екран.
-
-[Guide and screenshots](https://github.com/Oracooll/OrclWAMP#readme) · [Test coverage and limits](https://github.com/Oracooll/OrclWAMP/blob/main/docs/Review.md)
+[Website](https://oracooll.github.io/OrclWAMP/) · [Five review rounds](https://github.com/Oracooll/OrclWAMP/blob/main/docs/ClassicReview.md)

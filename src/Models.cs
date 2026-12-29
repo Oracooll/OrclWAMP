@@ -31,6 +31,7 @@ namespace OrclWAMP
         public string Homepage = "";     // from the uninstall registry entry / web-app address
         public string DownloadUrl = "";  // set by the user (or a known official link)
 
+        public AppEntry Copy() => (AppEntry)MemberwiseClone();
         public bool IsInstallable => Category == AppCategory.Winget || Category == AppCategory.Store;
 
         public ManualApp ToManual() => new ManualApp

@@ -22,7 +22,7 @@ namespace OrclWAMP
         public static TextBlock LabelText(string s,double size=15, bool bold=false,string color=null)
             => new TextBlock { Text=s, TextWrapping=TextWrapping.Wrap, FontSize=size, Foreground=color==null?Ink:Paint(color),
                 FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal, Margin=new Thickness(6,4,6,6) };
-        public static Button ActionButton(string caption,Action run,bool primary=false)
+        public static Button ActionButton(string caption,Action run,bool primary=false,double radius=8)
         {
             var b=new Button { Content=new TextBlock {Text=caption,TextWrapping=TextWrapping.Wrap}, FontSize=15,
                 Background=primary?Paint("1759BB"):Paper, Foreground=primary?Brushes.White:Ink,
@@ -33,7 +33,7 @@ namespace OrclWAMP
             border.SetValue(Border.BorderThicknessProperty,new TemplateBindingExtension(Control.BorderThicknessProperty));
             border.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));
             border.SetValue(Border.PaddingProperty,new TemplateBindingExtension(Control.PaddingProperty));
-            border.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
+            border.SetValue(Border.CornerRadiusProperty,new CornerRadius(radius));
             var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
             border.AppendChild(presenter);template.VisualTree=border;

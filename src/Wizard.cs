@@ -29,8 +29,26 @@ namespace OrclWAMP
         string destination,filter="";
         CancellationTokenSource job;
         int step;
-        bool pin;
+        bool pin,admin,restart;
+        int minutes=Manifest.DefaultTimeout;
         public IntPtr Handle=>new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        public Wizard(IEnumerable<AppEntry> initial,Manifest options,PackageWriter.Options selection):this()
+        {
+            apps=initial.Select(a=>a.Copy()).ToList();
+            pin=options.PinVersions;admin=options.RequestAdmin;restart=options.RestartWhenDone;minutes=options.TimeoutMinutes;
+            if(selection.SettingsIds!=null)settings.UnionWith(selection.SettingsIds);
+            if(selection.AppConfigIds!=null)configs.UnionWith(selection.AppConfigIds);
+            foreach(var source in selection.Folders??new List<FolderData>()){
+                var entry=folders.FirstOrDefault(f=>string.Equals(f.SourcePath,source.SourcePath,StringComparison.OrdinalIgnoreCase));
+                if(entry==null){
+                    entry=new FolderData{Key=source.Key,Name=source.Name,SourcePath=source.SourcePath};
+                    folders.Add(entry);
+                }
+                chosen.Add(entry);
+            }
+            if(selection.Password!=null)password.Password=repeat.Password=selection.Password;
+            Draw();
+        }
         public Wizard(bool scan):this(){if(scan)Loaded+=(s,e)=>Scan();}
         public Wizard()
         {
@@ -68,7 +86,7 @@ namespace OrclWAMP
                 if(dlg.ShowDialog(this)!=true)return;
                 if(Path.GetFileName(dlg.FileName).Equals(Program.ManifestFileName,StringComparison.OrdinalIgnoreCase))
                     throw new IOException(L("Choose a profile name.","Избери име за профила."));
-                MainForm.BuildManifest(apps,pin,false,false,Manifest.DefaultTimeout).Save(dlg.FileName);
+                MainForm.BuildManifest(apps,pin,admin,restart,minutes).Save(dlg.FileName);
                 AppSettings.Set("LastProfile",dlg.FileName);status.Text=dlg.FileName;
             }else{
                 var dlg=new Microsoft.Win32.OpenFileDialog{Filter="OrclWAMP / winget|*.json"};
@@ -155,6 +173,8 @@ namespace OrclWAMP
                 Add(ActionButton(L("Template · Apps only (clear other choices)","Шаблон · Само приложения (изчисти другите избори)"),
                     ()=>{settings.Clear();configs.Clear();chosen.Clear();password.Clear();repeat.Clear();status.Text=steps[0];}));
                 Option(L("Keep exact versions where available","Запази точните версии, когато са налични"),pin,v=>pin=v);
+                Option(Lang.T("Run as administrator on the new PC (fewer UAC prompts)"),admin,v=>admin=v);
+                Option(Lang.T("Restart the new PC when finished"),restart,v=>restart=v);
                 if(apps.Count>0){
                     var search=new TextBox{Text=filter,Margin=new Thickness(6),Padding=new Thickness(6),ToolTip=Lang.T("Search")};Add(search);
                     var selection=new WrapPanel();Add(selection);
@@ -197,6 +217,7 @@ namespace OrclWAMP
                 if(chosen.Any(f=>f.FileCount==0))Note(L("Some folders are empty or inaccessible. Check cloud files.","Има празни или недостъпни папки. Провери облачните файлове."));
                 if(PersonalFiles.SizeLimitFor(destination)>0)Note(L("FAT: files of 4 GB or larger cannot be copied.","FAT: файлове от 4 GB и повече няма да се копират."));
                 Note(steps[0]+"   "+apps.Count(a=>a.Selected&&a.IsInstallable)+"   /   "+L("Manual","Ръчно")+"   "+apps.Count(a=>a.Selected&&!a.IsInstallable));
+                if(admin||restart)Note(L("Advanced restore","Разширено възстановяване")+"   "+(admin?"Admin  ":"")+(restart?Lang.T("Restart the new PC when finished"):""));
                 Note(steps[1]+"   "+settings.Count+"   /   "+steps[2]+"   "+configs.Count);
                 Note(steps[3]+"   "+chosen.Count+"   /   "+PersonalFiles.Size(size));
                 Note(L("Estimated file copy at 25 MB/s: ","Оценка за файловете при 25 MB/s: ")+TimeSpan.FromSeconds(Math.Ceiling(size/26214400d)));
@@ -240,7 +261,7 @@ namespace OrclWAMP
                     ct.ThrowIfCancellationRequested();
                     if(PersonalFiles.FreeSpace(destination)<chosen.Sum(f=>f.Bytes)+52428800)throw new IOException(L("Not enough free space.","Недостатъчно място."));
                 }else{
-                    var manifest=MainForm.BuildManifest(apps,pin,false,false,Manifest.DefaultTimeout);
+                    var manifest=MainForm.BuildManifest(apps,pin,admin,restart,minutes);
                     log.Clear();
                     var opt=new PackageWriter.Options{SettingsIds=settings,AppConfigIds=configs,Folders=chosen,Password=password.Password,Cancel=ct,Log=log.Add};
                     string exe=System.Windows.Forms.Application.ExecutablePath;

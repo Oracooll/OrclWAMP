@@ -10,7 +10,7 @@ namespace OrclWAMP
     /// </summary>
     internal static class Lang
     {
-        public static readonly string Code = Load();
+        public static string Code = Load();
         public static bool IsBg => Code == "bg";
 
         static string Load()

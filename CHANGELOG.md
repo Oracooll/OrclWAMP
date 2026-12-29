@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.001
+- Open directly into a compact WPF scanner with the 1.4.002 layout. Filter and select packages, manage settings, create a package or transfer selections to the migration assistant.
+- Light, dark and system themes, English and Bulgarian. Access the previous overview via Tools or /dashboard.
+- [Five review rounds](docs/ClassicReview.md) and reproducible scanner capture tests.
+
 ## 1.6.000
 - WPF scanner, profile controls, app and settings dialogs, personal files, weekly scheduling and direct restore actions. The classic scanner is available via /classic and advanced restore retains its compatibility mode.
 - Stage package replacements and preserve the previous package. Reject unrelated output folders. Compare file content before skipping same-size files with matching timestamps.

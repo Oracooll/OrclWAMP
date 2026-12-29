@@ -54,6 +54,8 @@ namespace OrclWAMP
                 m.ManualApps.Count + L(" manual     ·     ", " ръчни     ·     ") +
                 (m.Indexed ? "OrclWAMP " + m.CreatorVersion + "     ·     SHA-256 ✓" : L("No checksums", "Без контролни суми")), 15));
             AddRestoreActions(header);
+            if(m.RequestAdmin || m.RestartWhenDone)
+                header.Children.Add(LabelText(L("Use Advanced to apply the administrator and restart options from this package.","Използвайте Разширени за администраторските права и рестартирането, зададени в пакета."),13));
             if (m.Packages.Count > 0) header.Children.Add(LabelText(L("Install selected apps only", "Инсталиране само на избраните приложения"), 18, true));
             else header.Children.Add(LabelText(L("This package has no winget apps. Choose an available item above to review its contents before applying changes.",
                 "Този пакет няма приложения за winget. Изберете наличен елемент по-горе, за да го прегледате преди прилагане.")));

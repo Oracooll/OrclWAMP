@@ -699,7 +699,7 @@ namespace OrclWAMP
                 f.ShowDialog(this);
         }
 
-        static void OpenChecklist(List<ManualApp> apps)
+        internal static void OpenChecklist(List<ManualApp> apps)
         {
             try
             {
